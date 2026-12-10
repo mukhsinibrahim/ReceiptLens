@@ -40,17 +40,18 @@
         <label class="pill-select" for="currency-select" aria-label="Currency">
           <span>💱</span>
           <select id="currency-select" aria-label="Select currency">
-            <option value="USD">USD ($) — US Dollar</option>
-            <option value="GBP">GBP (£) — British Pound</option>
-            <option value="EUR">EUR (€) — Euro</option>
             <option value="TZS">TSh (TZS) — Tanzanian Shilling</option>
+            <option value="USD">USD ($) — US Dollar</option>
+            <option value="EUR">EUR (€) — Euro</option>
             <option value="KES">KSh (KES) — Kenyan Shilling</option>
+            <option value="GBP">GBP (£) — British Pound</option>
             <option value="UGX">USh (UGX) — Ugandan Shilling</option>
             <option value="ZAR">ZAR (R) — South African Rand</option>
             <option value="NGN">NGN (₦) — Nigerian Naira</option>
             <option value="INR">INR (₹) — Indian Rupee</option>
           </select>
         </label>
+        <span id="exchange-rate-badge" class="rate-badge" aria-live="polite"></span>
 
         <button type="button" id="lang-toggle" class="pill-toggle" aria-label="Toggle language">
           <span>🌐</span>
@@ -80,7 +81,7 @@
     <section class="stats-grid" aria-label="Spending summary">
       <article class="stat-card">
         <span class="stat-label" data-i18n="stat_monthly_spend">Monthly Total Spend</span>
-        <span class="stat-value" id="stat-monthly-spend">$0.00</span>
+        <span class="stat-value" id="stat-monthly-spend">TSh 0</span>
         <span class="stat-sub" id="stat-monthly-sub-count">—</span>
       </article>
 
@@ -88,20 +89,20 @@
         <span class="stat-label" data-i18n="stat_receipt_count">Saved Receipts</span>
         <span class="stat-value" id="stat-receipt-count">0</span>
         <span class="stat-sub">
-          <span data-i18n="stat_all_time">All-time total</span>: <span id="stat-all-time">$0.00</span>
+          <span data-i18n="stat_all_time">All-time total</span>: <span id="stat-all-time">TSh 0</span>
         </span>
       </article>
 
       <article class="stat-card">
         <span class="stat-label" data-i18n="stat_total_tax">Total Tax / VAT</span>
-        <span class="stat-value" id="stat-total-tax">$0.00</span>
+        <span class="stat-value" id="stat-total-tax">TSh 0</span>
         <span class="stat-sub" data-i18n="stat_tax_sub">Tracked across receipts</span>
       </article>
 
       <article class="stat-card">
         <span class="stat-label" data-i18n="stat_top_category">Top Category</span>
         <span class="stat-value" id="stat-top-category">—</span>
-        <span class="stat-sub" id="stat-top-share">$0.00</span>
+        <span class="stat-sub" id="stat-top-share">TSh 0</span>
       </article>
     </section>
 
@@ -220,13 +221,13 @@
             </div>
 
             <div class="form-group">
-              <label for="verify-currency" data-i18n="currency_label">Currency</label>
+              <label for="verify-currency" data-i18n="currency_label">Receipt Currency</label>
               <select id="verify-currency" class="form-control">
-                <option value="USD">USD ($) — US Dollar</option>
-                <option value="GBP">GBP (£) — British Pound</option>
-                <option value="EUR">EUR (€) — Euro</option>
                 <option value="TZS">TSh (TZS) — Tanzanian Shilling</option>
+                <option value="USD">USD ($) — US Dollar</option>
+                <option value="EUR">EUR (€) — Euro</option>
                 <option value="KES">KSh (KES) — Kenyan Shilling</option>
+                <option value="GBP">GBP (£) — British Pound</option>
                 <option value="UGX">USh (UGX) — Ugandan Shilling</option>
                 <option value="ZAR">ZAR (R) — South African Rand</option>
                 <option value="NGN">NGN (₦) — Nigerian Naira</option>
@@ -235,14 +236,16 @@
             </div>
 
             <div class="form-group">
-              <label for="verify-tax" id="verify-tax-label" data-i18n="tax_label">Tax / VAT ($)</label>
+              <label for="verify-tax" id="verify-tax-label" data-i18n="tax_label">Tax / VAT (TSh)</label>
               <input type="number" id="verify-tax" class="form-control" step="0.01" min="0" value="0.00" required />
             </div>
 
             <div class="form-group">
-              <label for="verify-total" id="verify-total-label" data-i18n="total_label">Total Amount ($)</label>
+              <label for="verify-total" id="verify-total-label" data-i18n="total_label">Total Amount (TSh)</label>
               <input type="number" id="verify-total" class="form-control" step="0.01" min="0" value="0.00" required />
             </div>
+
+            <div id="verify-conversion-preview" class="conversion-preview full-span hidden" aria-live="polite"></div>
 
             <div class="form-group">
               <label for="verify-notes" data-i18n="notes_label">Notes (Optional)</label>

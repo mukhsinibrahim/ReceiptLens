@@ -2,10 +2,14 @@
 
 import csv
 import io
+import json
 import os
 import sys
+import threading
+import time
+import urllib.request
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 
 from flask import Flask, Response, abort, jsonify, render_template, request, send_from_directory
 from flask_login import current_user, login_required
@@ -38,6 +42,118 @@ VALID_CATEGORIES = [
     "Healthcare",
     "Other",
 ]
+
+EXCHANGE_API_URL = "https://open.er-api.com/v6/latest/TZS"
+EXCHANGE_CACHE_TTL_SECONDS = 3600
+
+# Offline fallback multipliers relative to 1 TZS (used ONLY when internet is unavailable)
+OFFLINE_FALLBACK_RATES = {
+    "TZS": 1.0,
+    "USD": 0.00038,
+    "EUR": 0.00035,
+    "KES": 0.049,
+    "GBP": 0.00030,
+    "UGX": 1.48,
+    "ZAR": 0.0074,
+    "NGN": 0.62,
+    "INR": 0.0336,
+}
+
+ZERO_DECIMAL_CURRENCIES = {"TZS", "UGX"}
+
+_exchange_cache_lock = threading.Lock()
+_exchange_cache = {
+    "rates": dict(OFFLINE_FALLBACK_RATES),
+    "source": "offline_fallback",
+    "fetched_at": 0.0,
+    "updated_at": None,
+}
+
+
+def get_exchange_rates(force_refresh=False):
+    """Fetch and cache real-time market exchange rates (base TZS) for 1 hour."""
+    now = time.time()
+    with _exchange_cache_lock:
+        cache_fresh = (
+            not force_refresh
+            and _exchange_cache["source"] == "live"
+            and (now - _exchange_cache["fetched_at"]) < EXCHANGE_CACHE_TTL_SECONDS
+        )
+        if cache_fresh:
+            return {
+                "rates": dict(_exchange_cache["rates"]),
+                "source": _exchange_cache["source"],
+                "updated_at": _exchange_cache["updated_at"],
+                "cache_ttl_seconds": EXCHANGE_CACHE_TTL_SECONDS,
+            }
+
+    try:
+        req = urllib.request.Request(
+            EXCHANGE_API_URL,
+            headers={"User-Agent": "ReceiptLens/1.0", "Accept": "application/json"},
+        )
+        with urllib.request.urlopen(req, timeout=6) as resp:
+            payload = json.loads(resp.read().decode("utf-8"))
+
+        raw_rates = payload.get("rates") if isinstance(payload, dict) else None
+        if isinstance(raw_rates, dict) and payload.get("result") == "success":
+            merged = {"TZS": 1.0}
+            for code, fallback_val in OFFLINE_FALLBACK_RATES.items():
+                if code == "TZS":
+                    continue
+                val = raw_rates.get(code)
+                merged[code] = float(val) if isinstance(val, (int, float)) and val > 0 else fallback_val
+
+            updated_at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+            with _exchange_cache_lock:
+                _exchange_cache["rates"] = merged
+                _exchange_cache["source"] = "live"
+                _exchange_cache["fetched_at"] = time.time()
+                _exchange_cache["updated_at"] = updated_at
+            return {
+                "rates": dict(merged),
+                "source": "live",
+                "updated_at": updated_at,
+                "cache_ttl_seconds": EXCHANGE_CACHE_TTL_SECONDS,
+            }
+    except Exception:
+        pass
+
+    with _exchange_cache_lock:
+        # Keep any previously fetched live rates if temporarily offline, else offline fallback
+        if _exchange_cache["source"] == "live" and _exchange_cache["rates"]:
+            return {
+                "rates": dict(_exchange_cache["rates"]),
+                "source": "live",
+                "updated_at": _exchange_cache["updated_at"],
+                "cache_ttl_seconds": EXCHANGE_CACHE_TTL_SECONDS,
+            }
+        fallback_copy = dict(OFFLINE_FALLBACK_RATES)
+        return {
+            "rates": fallback_copy,
+            "source": "offline_fallback",
+            "updated_at": _exchange_cache["updated_at"],
+            "cache_ttl_seconds": EXCHANGE_CACHE_TTL_SECONDS,
+        }
+
+
+def to_base_tzs(amount, currency_code="TZS"):
+    """Convert an amount in currency_code to base TZS using active market rates."""
+    code = (currency_code or "TZS").strip().upper()
+    rates = get_exchange_rates()["rates"]
+    rate = rates.get(code, 1.0)
+    if rate <= 0:
+        return round(float(amount or 0.0), 2)
+    return round(float(amount or 0.0) / rate, 2)
+
+
+def from_base_tzs(amount_tzs, currency_code="TZS"):
+    """Convert an amount from base TZS into currency_code using active market rates."""
+    code = (currency_code or "TZS").strip().upper()
+    rates = get_exchange_rates()["rates"]
+    rate = rates.get(code, 1.0)
+    decimals = 0 if code in ZERO_DECIMAL_CURRENCIES else 2
+    return round(float(amount_tzs or 0.0) * rate, decimals)
 
 
 def _allowed_file(filename):
@@ -98,6 +214,21 @@ def create_app():
     @app.route("/api/health", methods=["GET"])
     def health_check():
         return jsonify({"status": "ok", "service": "ReceiptLens"})
+
+    @app.route("/api/exchange-rates", methods=["GET"])
+    def exchange_rates():
+        force = request.args.get("refresh") == "1"
+        result = get_exchange_rates(force_refresh=force)
+        return jsonify(
+            {
+                "success": True,
+                "base": "TZS",
+                "source": result["source"],
+                "updated_at": result["updated_at"],
+                "cache_ttl_seconds": result["cache_ttl_seconds"],
+                "rates": result["rates"],
+            }
+        )
 
     @app.route("/api/scan", methods=["POST"])
     @login_required
@@ -250,15 +381,19 @@ def create_app():
             category = "Other"
 
         try:
-            tax = round(float(payload.get("tax") or 0.0), 2)
-            total = round(float(payload.get("total") or 0.0), 2)
+            raw_tax = float(payload.get("tax") or 0.0)
+            raw_total = float(payload.get("total") or 0.0)
         except (TypeError, ValueError):
             return jsonify({"success": False, "error": "Tax and Total must be valid numbers."}), 400
 
         if not vendor:
             return jsonify({"success": False, "error": "Vendor name is required."}), 400
-        if total < 0 or tax < 0:
+        if raw_total < 0 or raw_tax < 0:
             return jsonify({"success": False, "error": "Amounts cannot be negative."}), 400
+
+        source_currency = (payload.get("currency") or "TZS").strip().upper()
+        tax = to_base_tzs(raw_tax, source_currency)
+        total = to_base_tzs(raw_total, source_currency)
 
         file_hash = (payload.get("file_hash") or "").strip()
         image_filename = os.path.basename((payload.get("image_filename") or "").strip())
@@ -321,13 +456,17 @@ def create_app():
             category = "Other"
 
         try:
-            tax = round(float(payload.get("tax") or 0.0), 2)
-            total = round(float(payload.get("total") or 0.0), 2)
+            raw_tax = float(payload.get("tax") or 0.0)
+            raw_total = float(payload.get("total") or 0.0)
         except (TypeError, ValueError):
             return jsonify({"success": False, "error": "Tax and Total must be valid numbers."}), 400
 
         if not vendor or not receipt_date:
             return jsonify({"success": False, "error": "Vendor and Date are required."}), 400
+
+        source_currency = (payload.get("currency") or "TZS").strip().upper()
+        tax = to_base_tzs(raw_tax, source_currency)
+        total = to_base_tzs(raw_total, source_currency)
 
         conn = get_db_connection()
         try:
@@ -381,10 +520,12 @@ def create_app():
     @app.route("/api/export/csv", methods=["GET"])
     @login_required
     def export_csv():
-        allowed_currencies = {"USD", "GBP", "EUR", "TZS", "KES", "UGX", "ZAR", "NGN", "INR"}
-        currency = (request.args.get("currency") or "USD").strip().upper()
-        if currency not in allowed_currencies:
-            currency = "USD"
+        rates_data = get_exchange_rates()
+        active_rates = rates_data["rates"]
+        currency = (request.args.get("currency") or "TZS").strip().upper()
+        if currency not in active_rates:
+            currency = "TZS"
+        decimals = 0 if currency in ZERO_DECIMAL_CURRENCIES else 2
 
         conn = get_db_connection()
         try:
@@ -404,6 +545,8 @@ def create_app():
         writer = csv.writer(output)
         writer.writerow(["ID", "Vendor", "Date", "Category", "Currency", "Tax", "Total", "Notes", "Created At"])
         for row in rows:
+            conv_tax = from_base_tzs(row["tax"] or 0.0, currency)
+            conv_total = from_base_tzs(row["total"] or 0.0, currency)
             writer.writerow(
                 [
                     row["id"],
@@ -411,8 +554,8 @@ def create_app():
                     row["receipt_date"],
                     row["category"],
                     currency,
-                    f"{float(row['tax'] or 0.0):.2f}",
-                    f"{float(row['total'] or 0.0):.2f}",
+                    f"{conv_tax:.{decimals}f}",
+                    f"{conv_total:.{decimals}f}",
                     row["notes"] or "",
                     row["created_at"] or "",
                 ]

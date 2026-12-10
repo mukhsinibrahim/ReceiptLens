@@ -10,16 +10,29 @@
   const CURRENCY_KEY = "receiptlens_currency";
 
   const CURRENCIES = {
-    USD: { code: "USD", symbol: "$", prefix: "$" },
-    GBP: { code: "GBP", symbol: "£", prefix: "£" },
-    EUR: { code: "EUR", symbol: "€", prefix: "€" },
-    TZS: { code: "TZS", symbol: "TSh", prefix: "TSh " },
-    KES: { code: "KES", symbol: "KSh", prefix: "KSh " },
-    UGX: { code: "UGX", symbol: "USh", prefix: "USh " },
-    ZAR: { code: "ZAR", symbol: "R", prefix: "R " },
-    NGN: { code: "NGN", symbol: "₦", prefix: "₦" },
-    INR: { code: "INR", symbol: "₹", prefix: "₹" }
+    TZS: { code: "TZS", symbol: "TSh", prefix: "TSh ", decimals: 0 },
+    USD: { code: "USD", symbol: "$", prefix: "$", decimals: 2 },
+    EUR: { code: "EUR", symbol: "€", prefix: "€", decimals: 2 },
+    KES: { code: "KES", symbol: "KSh", prefix: "KSh ", decimals: 2 },
+    GBP: { code: "GBP", symbol: "£", prefix: "£", decimals: 2 },
+    UGX: { code: "UGX", symbol: "USh", prefix: "USh ", decimals: 0 },
+    ZAR: { code: "ZAR", symbol: "R", prefix: "R ", decimals: 2 },
+    NGN: { code: "NGN", symbol: "₦", prefix: "₦", decimals: 2 },
+    INR: { code: "INR", symbol: "₹", prefix: "₹", decimals: 2 }
   };
+
+  let liveRates = {
+    TZS: 1,
+    USD: 0.00038,
+    EUR: 0.00035,
+    KES: 0.049,
+    GBP: 0.00030,
+    UGX: 1.48,
+    ZAR: 0.0074,
+    NGN: 0.62,
+    INR: 0.0336
+  };
+  let rateSource = "offline_fallback";
   const CATEGORY_COLORS = {
     Education: "#6366f1",
     Groceries: "#059669",
@@ -84,7 +97,11 @@
       vendor_placeholder: "e.g. Naivas Supermarket",
       date_label: "Receipt Date",
       category_label: "Category",
-      currency_label: "Currency",
+      currency_label: "Receipt Currency",
+      conversion_display_label: "Dashboard Preview",
+      conversion_stored_label: "Stored Base (TZS)",
+      rate_live_label: "Live Market Rate",
+      rate_offline_label: "Offline Fallback",
       tax_label: "Tax / VAT",
       total_label: "Total Amount",
       notes_label: "Notes (Optional)",
@@ -176,7 +193,11 @@
       vendor_placeholder: "mf. Naivas Supermarket",
       date_label: "Tarehe ya Risiti",
       category_label: "Kundi",
-      currency_label: "Sarafu",
+      currency_label: "Sarafu ya Risiti",
+      conversion_display_label: "Mwonekano wa Dashibodi",
+      conversion_stored_label: "Msingi (TZS)",
+      rate_live_label: "Kiwango cha Soko",
+      rate_offline_label: "Nje ya Mtandao",
       tax_label: "Ushuru / VAT",
       total_label: "Jumla",
       notes_label: "Maelezo (Hiari)",
@@ -222,12 +243,13 @@
   let currentLang = localStorage.getItem(LANG_KEY) || "en";
   if (!I18N[currentLang]) currentLang = "en";
   let currentTheme = localStorage.getItem(THEME_KEY) || "light";
-  let currentCurrency = localStorage.getItem(CURRENCY_KEY) || "USD";
-  if (!CURRENCIES[currentCurrency]) currentCurrency = "USD";
+  let currentCurrency = localStorage.getItem(CURRENCY_KEY) || "TZS";
+  if (!CURRENCIES[currentCurrency]) currentCurrency = "TZS";
   let chartInstance = null;
   let lastStats = null;
   let currentReceipts = [];
   let editingReceiptId = null;
+  let lastDuplicateReceipt = null;
 
   function t(key) {
     return (I18N[currentLang] && I18N[currentLang][key]) || I18N.en[key] || key;
@@ -291,6 +313,8 @@
 
     applyTheme(currentTheme);
     updateCurrencyLabels();
+    updateConversionPreview();
+    updateRateBadge();
 
     const saveBtn = document.getElementById("save-receipt-btn");
     if (saveBtn) {
@@ -305,30 +329,163 @@
     }
   }
 
+  function getCurrencyMeta(code = currentCurrency) {
+    return CURRENCIES[code] || CURRENCIES.TZS;
+  }
+
+  function getRate(code = currentCurrency) {
+    const val = liveRates[code];
+    return typeof val === "number" && val > 0 ? val : 1;
+  }
+
+  function convertFromTZS(amountInTZS, code = currentCurrency) {
+    return Number(amountInTZS || 0) * getRate(code);
+  }
+
+  function convertToTZS(amount, sourceCode = currentCurrency) {
+    const rate = getRate(sourceCode);
+    if (!rate) return Number(amount || 0);
+    return Number(amount || 0) / rate;
+  }
+
+  function formatConvertedAmount(convertedAmount, code = currentCurrency) {
+    const meta = getCurrencyMeta(code);
+    const num = Number(convertedAmount || 0);
+    const digits = meta.decimals;
+    return (
+      meta.prefix +
+      num.toLocaleString(undefined, {
+        minimumFractionDigits: digits,
+        maximumFractionDigits: digits
+      })
+    );
+  }
+
+  function formatMoney(amountInTZS, code = currentCurrency) {
+    return formatConvertedAmount(convertFromTZS(amountInTZS, code), code);
+  }
+
   function updateCurrencyLabels() {
-    const meta = CURRENCIES[currentCurrency] || CURRENCIES.USD;
+    const verifyCurrencyEl = document.getElementById("verify-currency");
+    const formCode = verifyCurrencyEl ? verifyCurrencyEl.value : currentCurrency;
+    const meta = getCurrencyMeta(formCode);
     const taxLabel = document.getElementById("verify-tax-label");
     const totalLabel = document.getElementById("verify-total-label");
     if (taxLabel) taxLabel.textContent = `${t("tax_label")} (${meta.symbol})`;
     if (totalLabel) totalLabel.textContent = `${t("total_label")} (${meta.symbol})`;
   }
 
+  function updateConversionPreview() {
+    const previewEl = document.getElementById("verify-conversion-preview");
+    const verifyCurrencyEl = document.getElementById("verify-currency");
+    const taxEl = document.getElementById("verify-tax");
+    const totalEl = document.getElementById("verify-total");
+    if (!previewEl || !verifyCurrencyEl || !totalEl) return;
+
+    const formCode = verifyCurrencyEl.value || currentCurrency;
+    const rawTotal = parseFloat(totalEl.value || "0") || 0;
+    const rawTax = parseFloat((taxEl && taxEl.value) || "0") || 0;
+
+    if (rawTotal <= 0 && rawTax <= 0) {
+      previewEl.classList.add("hidden");
+      previewEl.innerHTML = "";
+      return;
+    }
+
+    const totalInTZS = convertToTZS(rawTotal, formCode);
+    const displayFormatted = formatMoney(totalInTZS, currentCurrency);
+    const baseFormatted = formatMoney(totalInTZS, "TZS");
+
+    previewEl.classList.remove("hidden");
+    previewEl.innerHTML =
+      `<span>${escapeHtml(t("conversion_display_label"))} (${escapeHtml(currentCurrency)}): <strong>${escapeHtml(
+        displayFormatted
+      )}</strong></span>` +
+      `<span>${escapeHtml(t("conversion_stored_label"))}: <strong>${escapeHtml(baseFormatted)}</strong></span>`;
+  }
+
+  function updateDuplicateBanner() {
+    const dupDetails = document.getElementById("duplicate-details");
+    if (!dupDetails || !lastDuplicateReceipt) return;
+    dupDetails.textContent = `${lastDuplicateReceipt.vendor} (${lastDuplicateReceipt.receipt_date} — ${formatMoney(
+      lastDuplicateReceipt.total
+    )})`;
+  }
+
+  function updateRateBadge() {
+    const badge = document.getElementById("exchange-rate-badge");
+    if (!badge) return;
+
+    const displayCode = currentCurrency === "TZS" ? "USD" : currentCurrency;
+    const rate = getRate(displayCode);
+    const tzsPerUnit = rate > 0 ? 1 / rate : 0;
+    const formattedTzs = tzsPerUnit.toLocaleString(undefined, {
+      minimumFractionDigits: tzsPerUnit >= 100 ? 0 : 2,
+      maximumFractionDigits: tzsPerUnit >= 100 ? 0 : 2
+    });
+    const isLive = rateSource === "live";
+    const statusText = isLive ? t("rate_live_label") : t("rate_offline_label");
+    const dotClass = isLive ? "rate-dot" : "rate-dot offline";
+
+    badge.title = `${statusText} (1 ${displayCode} = ${formattedTzs} TZS)`;
+    badge.innerHTML =
+      `<span class="${dotClass}"></span>` +
+      `<span>1 ${escapeHtml(displayCode)} = ${escapeHtml(formattedTzs)} TZS • ${escapeHtml(
+        isLive ? "Live" : "Offline"
+      )}</span>`;
+  }
+
   function applyCurrency(code) {
-    currentCurrency = CURRENCIES[code] ? code : "USD";
+    currentCurrency = CURRENCIES[code] ? code : "TZS";
     localStorage.setItem(CURRENCY_KEY, currentCurrency);
 
     const navSelect = document.getElementById("currency-select");
-    const verifySelect = document.getElementById("verify-currency");
     if (navSelect) navSelect.value = currentCurrency;
-    if (verifySelect) verifySelect.value = currentCurrency;
+
+    const verifySelect = document.getElementById("verify-currency");
+    const totalInput = document.getElementById("verify-total");
+    const taxInput = document.getElementById("verify-tax");
+    const hashInput = document.getElementById("verify-file-hash");
+    const formIsEmpty =
+      !editingReceiptId &&
+      !(hashInput && hashInput.value) &&
+      (!totalInput || Number(totalInput.value || 0) === 0) &&
+      (!taxInput || Number(taxInput.value || 0) === 0);
+    if (verifySelect && formIsEmpty) {
+      verifySelect.value = currentCurrency;
+    }
 
     updateCurrencyLabels();
+    updateConversionPreview();
+    updateDuplicateBanner();
+    updateRateBadge();
 
     if (lastStats) {
       renderStats(lastStats);
     }
     if (currentReceipts.length > 0 || document.getElementById("receipts-tbody")) {
       renderReceiptsTable(currentReceipts);
+    }
+  }
+
+  async function fetchLiveExchangeRates() {
+    try {
+      const res = await fetch("/api/exchange-rates");
+      if (!res.ok) return;
+      const payload = await res.json();
+      if (!payload || !payload.rates) return;
+
+      Object.keys(CURRENCIES).forEach((code) => {
+        const val = payload.rates[code];
+        if (typeof val === "number" && val > 0) {
+          liveRates[code] = val;
+        }
+      });
+      rateSource = payload.source || "offline_fallback";
+      applyCurrency(currentCurrency);
+    } catch (_err) {
+      rateSource = "offline_fallback";
+      updateRateBadge();
     }
   }
 
@@ -353,12 +510,6 @@
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("/sw.js").catch(() => {});
     }
-  }
-
-  function formatMoney(amount) {
-    const num = Number(amount || 0);
-    const meta = CURRENCIES[currentCurrency] || CURRENCIES.USD;
-    return meta.prefix + num.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   }
 
   function escapeHtml(str) {
@@ -471,8 +622,9 @@
     if (!canvas) return;
 
     const entries = Object.entries(breakdown || {}).filter(([, val]) => Number(val) > 0);
+    const meta = getCurrencyMeta(currentCurrency);
     const labels = entries.map(([cat]) => translateCategory(cat));
-    const values = entries.map(([, val]) => Number(val));
+    const values = entries.map(([, val]) => Number(convertFromTZS(val, currentCurrency).toFixed(meta.decimals)));
     const colors = entries.map(([cat]) => CATEGORY_COLORS[cat] || "#059669");
 
     if (legendEl) {
@@ -517,7 +669,7 @@
             },
             tooltip: {
               callbacks: {
-                label: (ctx) => `${ctx.label}: ${formatMoney(ctx.raw)}`
+                label: (ctx) => `${ctx.label}: ${formatConvertedAmount(ctx.raw)}`
               }
             }
           },
@@ -642,10 +794,11 @@
     renderReceiptsTable(currentReceipts);
   }
 
-  function setVerificationForm(data, previewDataUrl) {
+  function setVerificationForm(data, previewDataUrl, isSavedRecord = false) {
     const vendorInput = document.getElementById("verify-vendor");
     const dateInput = document.getElementById("verify-date");
     const categoryInput = document.getElementById("verify-category");
+    const verifyCurrencyInput = document.getElementById("verify-currency");
     const taxInput = document.getElementById("verify-tax");
     const totalInput = document.getElementById("verify-total");
     const notesInput = document.getElementById("verify-notes");
@@ -658,20 +811,30 @@
     const rawPre = document.getElementById("ocr-raw-pre");
     const ocrBadge = document.getElementById("ocr-mode-badge");
     const dupAlert = document.getElementById("duplicate-alert");
-    const dupDetails = document.getElementById("duplicate-details");
 
+    let targetFormCode = currentCurrency;
+    if (!isSavedRecord && data.detected_currency && CURRENCIES[data.detected_currency]) {
+      targetFormCode = data.detected_currency;
+    }
+    const formMeta = getCurrencyMeta(targetFormCode);
+
+    if (verifyCurrencyInput) verifyCurrencyInput.value = targetFormCode;
     if (vendorInput) vendorInput.value = data.vendor || "";
     if (dateInput) dateInput.value = data.receipt_date || new Date().toISOString().slice(0, 10);
     if (categoryInput) categoryInput.value = data.category || "Other";
-    if (data.detected_currency && CURRENCIES[data.detected_currency]) {
-      applyCurrency(data.detected_currency);
-    }
-    if (taxInput) taxInput.value = Number(data.tax || 0).toFixed(2);
-    if (totalInput) totalInput.value = Number(data.total || 0).toFixed(2);
+
+    const taxVal = isSavedRecord ? convertFromTZS(data.tax || 0, targetFormCode) : Number(data.tax || 0);
+    const totalVal = isSavedRecord ? convertFromTZS(data.total || 0, targetFormCode) : Number(data.total || 0);
+
+    if (taxInput) taxInput.value = taxVal.toFixed(formMeta.decimals);
+    if (totalInput) totalInput.value = totalVal.toFixed(formMeta.decimals);
     if (notesInput) notesInput.value = data.notes || "";
     if (hashInput) hashInput.value = data.file_hash || "";
     if (imgNameInput) imgNameInput.value = data.image_filename || "";
     if (rawTextHidden) rawTextHidden.value = data.raw_text || "";
+
+    updateCurrencyLabels();
+    updateConversionPreview();
 
     if (previewWrapper && previewImg) {
       const imgSrc = previewDataUrl || data.image_url;
@@ -699,13 +862,11 @@
 
     if (dupAlert) {
       if (data.is_duplicate && data.existing_receipt) {
+        lastDuplicateReceipt = data.existing_receipt;
         dupAlert.classList.remove("hidden");
-        if (dupDetails) {
-          dupDetails.textContent = `${data.existing_receipt.vendor} (${data.existing_receipt.receipt_date} — ${formatMoney(
-            data.existing_receipt.total
-          )})`;
-        }
+        updateDuplicateBanner();
       } else {
+        lastDuplicateReceipt = null;
         dupAlert.classList.add("hidden");
       }
     }
@@ -713,6 +874,7 @@
 
   function resetVerificationForm() {
     editingReceiptId = null;
+    lastDuplicateReceipt = null;
     const form = document.getElementById("verify-form");
     if (form) form.reset();
     document.getElementById("verify-date").value = new Date().toISOString().slice(0, 10);
@@ -723,6 +885,8 @@
     document.getElementById("verify-raw-text").value = "";
     document.getElementById("duplicate-alert")?.classList.add("hidden");
     document.getElementById("preview-wrapper")?.classList.add("hidden");
+    updateCurrencyLabels();
+    updateConversionPreview();
     const saveBtn = document.getElementById("save-receipt-btn");
     if (saveBtn) saveBtn.textContent = t("save_receipt_btn");
   }
@@ -785,20 +949,22 @@
 
     ctx.font = "20px monospace";
     const today = new Date().toISOString().slice(0, 10);
-    const meta = CURRENCIES[currentCurrency] || CURRENCIES.USD;
+    const meta = getCurrencyMeta(currentCurrency);
+    const fmtSample = (tzsVal) =>
+      convertFromTZS(tzsVal, currentCurrency).toFixed(meta.decimals);
     const lines = [
       "45 RIVERSIDE DRIVE",
       `DATE: ${today}`,
       "RECEIPT #88421",
       "----------------------------------",
-      `AVOCADO PACK (4)        ${meta.prefix}12.00`,
-      `ARTISAN SOURDOUGH       ${meta.prefix}8.50`,
-      `ARABICA COFFEE BEANS    ${meta.prefix}18.00`,
-      `ALMOND MILK             ${meta.prefix}11.50`,
+      `AVOCADO PACK (4)        ${meta.prefix}${fmtSample(30000)}`,
+      `ARTISAN SOURDOUGH       ${meta.prefix}${fmtSample(20000)}`,
+      `ARABICA COFFEE BEANS    ${meta.prefix}${fmtSample(45000)}`,
+      `ALMOND MILK             ${meta.prefix}${fmtSample(25000)}`,
       "----------------------------------",
-      `SUBTOTAL                ${meta.prefix}50.00`,
-      `VAT (16%)               ${meta.prefix}8.00`,
-      `GRAND TOTAL             ${meta.prefix}58.00`,
+      `SUBTOTAL                ${meta.prefix}${fmtSample(120000)}`,
+      `VAT (16%)               ${meta.prefix}${fmtSample(19200)}`,
+      `GRAND TOTAL             ${meta.prefix}${fmtSample(139200)}`,
       "----------------------------------",
       "THANK YOU FOR SHOPPING!"
     ];
@@ -882,6 +1048,7 @@
         vendor: document.getElementById("verify-vendor").value.trim(),
         receipt_date: document.getElementById("verify-date").value,
         category: document.getElementById("verify-category").value,
+        currency: document.getElementById("verify-currency")?.value || currentCurrency,
         tax: parseFloat(document.getElementById("verify-tax").value || "0"),
         total: parseFloat(document.getElementById("verify-total").value || "0"),
         notes: document.getElementById("verify-notes").value.trim(),
@@ -950,7 +1117,7 @@
           const found = currentReceipts.find((r) => r.id === id);
           if (found) {
             editingReceiptId = id;
-            setVerificationForm(found, found.image_url || "");
+            setVerificationForm(found, found.image_url || "", true);
             const saveBtn = document.getElementById("save-receipt-btn");
             if (saveBtn) saveBtn.textContent = t("update_receipt_btn");
             verifyForm.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -980,10 +1147,23 @@
 
     const verifyCurrencySelect = document.getElementById("verify-currency");
     if (verifyCurrencySelect) {
-      verifyCurrencySelect.addEventListener("change", (e) => {
-        applyCurrency(e.target.value);
+      verifyCurrencySelect.addEventListener("change", () => {
+        updateCurrencyLabels();
+        updateConversionPreview();
       });
     }
+
+    const verifyTaxInput = document.getElementById("verify-tax");
+    if (verifyTaxInput) {
+      verifyTaxInput.addEventListener("input", updateConversionPreview);
+    }
+
+    const verifyTotalInput = document.getElementById("verify-total");
+    if (verifyTotalInput) {
+      verifyTotalInput.addEventListener("input", updateConversionPreview);
+    }
+
+    fetchLiveExchangeRates();
 
     const themeBtn = document.getElementById("theme-toggle");
     if (themeBtn) {

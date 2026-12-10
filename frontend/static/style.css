@@ -302,6 +302,33 @@ textarea {
   color: var(--text-main);
 }
 
+.rate-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-color);
+  white-space: nowrap;
+}
+
+.rate-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--primary);
+  box-shadow: 0 0 6px var(--primary);
+}
+
+.rate-dot.offline {
+  background: var(--warning);
+  box-shadow: none;
+}
+
 .user-chip {
   display: inline-flex;
   align-items: center;
@@ -742,6 +769,25 @@ textarea {
   gap: 10px;
   margin-top: 8px;
   flex-wrap: wrap;
+}
+
+.conversion-preview {
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-color);
+  background: var(--bg-elevated);
+  color: var(--text-muted);
+  font-size: 0.84rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.conversion-preview strong {
+  color: var(--primary);
+  font-variant-numeric: tabular-nums;
 }
 
 /* Chart Container */

@@ -38,17 +38,18 @@
         <label class="pill-select" for="currency-select" aria-label="Currency">
           <span>💱</span>
           <select id="currency-select" aria-label="Select currency">
-            <option value="USD">USD ($) — US Dollar</option>
-            <option value="GBP">GBP (£) — British Pound</option>
-            <option value="EUR">EUR (€) — Euro</option>
             <option value="TZS">TSh (TZS) — Tanzanian Shilling</option>
+            <option value="USD">USD ($) — US Dollar</option>
+            <option value="EUR">EUR (€) — Euro</option>
             <option value="KES">KSh (KES) — Kenyan Shilling</option>
+            <option value="GBP">GBP (£) — British Pound</option>
             <option value="UGX">USh (UGX) — Ugandan Shilling</option>
             <option value="ZAR">ZAR (R) — South African Rand</option>
             <option value="NGN">NGN (₦) — Nigerian Naira</option>
             <option value="INR">INR (₹) — Indian Rupee</option>
           </select>
         </label>
+        <span id="exchange-rate-badge" class="rate-badge" aria-live="polite"></span>
         <button type="button" id="lang-toggle" class="pill-toggle" aria-label="Toggle language">
           <span>🌐</span>
           <span class="lang-code">EN</span>
