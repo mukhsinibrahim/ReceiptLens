@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#059669" />
+  <title>Sign In — ReceiptLens</title>
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="/static/images/logo.svg" />
+  <link rel="apple-touch-icon" href="/static/images/icon-192.png" />
+  <link rel="stylesheet" href="/static/style.css" />
+  <script>
+    (function () {
+      var savedTheme = localStorage.getItem("receiptlens_theme") || "light";
+      document.documentElement.setAttribute("data-theme", savedTheme);
+    })();
+  </script>
+</head>
+<body>
+  <!-- Animated 1.2s Startup Splash Screen -->
+  <div id="splash-screen" class="splash-screen" aria-hidden="true">
+    <div class="splash-logo-wrap">
+      <img src="/static/images/logo.svg" alt="ReceiptLens Logo" />
+      <div class="splash-scan-line"></div>
+    </div>
+    <h1 class="splash-title">ReceiptLens</h1>
+    <p class="splash-subtitle" data-i18n="splash_subtitle">Smart Receipt &amp; Invoice Detector</p>
+  </div>
+
+  <header class="navbar">
+    <div class="navbar-inner">
+      <a href="/login" class="brand">
+        <img src="/static/images/logo.svg" alt="ReceiptLens" />
+        <span>ReceiptLens</span>
+        <span class="brand-tag" data-i18n="brand_subtitle">Smart Receipt &amp; Invoice Detector</span>
+      </a>
+      <div class="navbar-actions">
+        <label class="pill-select" for="currency-select" aria-label="Currency">
+          <span>💱</span>
+          <select id="currency-select" aria-label="Select currency">
+            <option value="USD">USD ($) — US Dollar</option>
+            <option value="GBP">GBP (£) — British Pound</option>
+            <option value="EUR">EUR (€) — Euro</option>
+            <option value="TZS">TSh (TZS) — Tanzanian Shilling</option>
+            <option value="KES">KSh (KES) — Kenyan Shilling</option>
+            <option value="UGX">USh (UGX) — Ugandan Shilling</option>
+            <option value="ZAR">ZAR (R) — South African Rand</option>
+            <option value="NGN">NGN (₦) — Nigerian Naira</option>
+            <option value="INR">INR (₹) — Indian Rupee</option>
+          </select>
+        </label>
+        <button type="button" id="lang-toggle" class="pill-toggle" aria-label="Toggle language">
+          <span>🌐</span>
+          <span class="lang-code">EN</span>
+          <span data-i18n="lang_label">EN / SW</span>
+        </button>
+        <button type="button" id="theme-toggle" class="pill-toggle" aria-label="Toggle theme">
+          <span class="theme-icon">🌙</span>
+          <span class="theme-label" data-i18n="theme_dark">Dark</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="auth-page">
+    <section class="auth-card">
+      <div class="auth-header">
+        <img src="/static/images/logo.svg" alt="ReceiptLens" />
+        <h1 data-i18n="login_title">Welcome back</h1>
+        <p data-i18n="login_subtitle">Sign in to scan receipts and monitor expenses</p>
+      </div>
+
+      <div id="auth-error" class="alert alert-error {% if not error %}hidden{% endif %}" style="margin-bottom: 16px;">
+        {{ error or "" }}
+      </div>
+
+      <form id="login-form" class="auth-form" method="POST" action="/login">
+        <div class="form-group">
+          <label for="email" data-i18n="email_label">Email Address</label>
+          <input
+            type="email"
+            id="email"
+            name="email"
+            class="form-control"
+            data-i18n-placeholder="email_placeholder"
+            placeholder="you@example.com"
+            required
+          />
+        </div>
+
+        <div class="form-group">
+          <label for="password" data-i18n="password_label">Password</label>
+          <input
+            type="password"
+            id="password"
+            name="password"
+            class="form-control"
+            data-i18n-placeholder="password_placeholder"
+            placeholder="Enter your password"
+            required
+          />
+        </div>
+
+        <button type="submit" class="btn btn-primary" data-i18n="login_btn">Sign In</button>
+      </form>
+
+      <div class="auth-divider">
+        <span data-i18n="or_divider">or</span>
+      </div>
+
+      <button type="button" id="demo-login-btn" class="btn btn-demo" style="width: 100%;" data-i18n="try_demo_btn">
+        Try Demo Account
+      </button>
+
+      <p class="auth-footer">
+        <span data-i18n="no_account">New to ReceiptLens?</span>
+        <a href="/signup" data-i18n="create_account_link">Create an account</a>
+      </p>
+    </section>
+  </main>
+
+  <script src="/static/script.js"></script>
+</body>
+</html>
+

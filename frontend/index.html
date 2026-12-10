@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#059669" />
+  <title>ReceiptLens — Dashboard</title>
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="/static/images/logo.svg" />
+  <link rel="apple-touch-icon" href="/static/images/icon-192.png" />
+  <link rel="stylesheet" href="/static/style.css" />
+  <script>
+    (function () {
+      var savedTheme = localStorage.getItem("receiptlens_theme") || "light";
+      document.documentElement.setAttribute("data-theme", savedTheme);
+    })();
+  </script>
+</head>
+<body>
+  <!-- Animated 1.2s Startup Splash Screen -->
+  <div id="splash-screen" class="splash-screen" aria-hidden="true">
+    <div class="splash-logo-wrap">
+      <img src="/static/images/logo.svg" alt="ReceiptLens Logo" />
+      <div class="splash-scan-line"></div>
+    </div>
+    <h1 class="splash-title">ReceiptLens</h1>
+    <p class="splash-subtitle" data-i18n="splash_subtitle">Smart Receipt &amp; Invoice Detector</p>
+  </div>
+
+  <!-- Top Navigation Bar -->
+  <header class="navbar">
+    <div class="navbar-inner">
+      <a href="/" class="brand">
+        <img src="/static/images/logo.svg" alt="ReceiptLens" />
+        <span>ReceiptLens</span>
+        <span class="brand-tag" data-i18n="brand_subtitle">Smart Receipt &amp; Invoice Detector</span>
+      </a>
+
+      <div class="navbar-actions">
+        <label class="pill-select" for="currency-select" aria-label="Currency">
+          <span>💱</span>
+          <select id="currency-select" aria-label="Select currency">
+            <option value="USD">USD ($) — US Dollar</option>
+            <option value="GBP">GBP (£) — British Pound</option>
+            <option value="EUR">EUR (€) — Euro</option>
+            <option value="TZS">TSh (TZS) — Tanzanian Shilling</option>
+            <option value="KES">KSh (KES) — Kenyan Shilling</option>
+            <option value="UGX">USh (UGX) — Ugandan Shilling</option>
+            <option value="ZAR">ZAR (R) — South African Rand</option>
+            <option value="NGN">NGN (₦) — Nigerian Naira</option>
+            <option value="INR">INR (₹) — Indian Rupee</option>
+          </select>
+        </label>
+
+        <button type="button" id="lang-toggle" class="pill-toggle" aria-label="Toggle language">
+          <span>🌐</span>
+          <span class="lang-code">EN</span>
+          <span data-i18n="lang_label">EN / SW</span>
+        </button>
+
+        <button type="button" id="theme-toggle" class="pill-toggle" aria-label="Toggle theme">
+          <span class="theme-icon">🌙</span>
+          <span class="theme-label" data-i18n="theme_dark">Dark</span>
+        </button>
+
+        <div class="user-chip">
+          <span>{{ user.name }}</span>
+          {% if user.is_demo %}
+          <span class="demo-badge" data-i18n="demo_badge">Demo</span>
+          {% endif %}
+        </div>
+
+        <a href="/logout" class="btn btn-secondary btn-sm" data-i18n="logout_btn">Log Out</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- KPI Stats Row -->
+    <section class="stats-grid" aria-label="Spending summary">
+      <article class="stat-card">
+        <span class="stat-label" data-i18n="stat_monthly_spend">Monthly Total Spend</span>
+        <span class="stat-value" id="stat-monthly-spend">$0.00</span>
+        <span class="stat-sub" id="stat-monthly-sub-count">—</span>
+      </article>
+
+      <article class="stat-card">
+        <span class="stat-label" data-i18n="stat_receipt_count">Saved Receipts</span>
+        <span class="stat-value" id="stat-receipt-count">0</span>
+        <span class="stat-sub">
+          <span data-i18n="stat_all_time">All-time total</span>: <span id="stat-all-time">$0.00</span>
+        </span>
+      </article>
+
+      <article class="stat-card">
+        <span class="stat-label" data-i18n="stat_total_tax">Total Tax / VAT</span>
+        <span class="stat-value" id="stat-total-tax">$0.00</span>
+        <span class="stat-sub" data-i18n="stat_tax_sub">Tracked across receipts</span>
+      </article>
+
+      <article class="stat-card">
+        <span class="stat-label" data-i18n="stat_top_category">Top Category</span>
+        <span class="stat-value" id="stat-top-category">—</span>
+        <span class="stat-sub" id="stat-top-share">$0.00</span>
+      </article>
+    </section>
+
+    <!-- Split-Screen Receipt Scanner & Side-by-Side Verification -->
+    <section class="card">
+      <div class="split-workspace">
+        <!-- Left Pane: Camera / Upload + Preview + Duplicate Check -->
+        <div class="scanner-pane">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title" data-i18n="scanner_title">Smart Receipt Scanner</h2>
+              <p class="card-subtitle" data-i18n="scanner_subtitle">
+                Upload or snap a receipt photo for OpenCV + Tesseract extraction
+              </p>
+            </div>
+          </div>
+
+          <input
+            type="file"
+            id="receipt-file-input"
+            accept="image/*"
+            capture="environment"
+            class="hidden"
+          />
+
+          <div id="dropzone" class="dropzone" role="button" tabindex="0">
+            <div class="dropzone-icon">📸</div>
+            <strong data-i18n="dropzone_title">Drop receipt image here or tap to scan</strong>
+            <div style="font-size: 0.84rem; color: var(--text-subtle); margin-top: 4px;" data-i18n="dropzone_hint">
+              Supports PNG, JPG, WEBP, or mobile camera capture
+            </div>
+            <div class="dropzone-actions">
+              <button type="button" id="choose-file-btn" class="btn btn-primary btn-sm" data-i18n="choose_camera_btn">
+                Scan / Upload Image
+              </button>
+              <button type="button" id="sample-receipt-btn" class="btn btn-secondary btn-sm" data-i18n="sample_receipt_btn">
+                Generate Sample Receipt
+              </button>
+            </div>
+          </div>
+
+          <div id="scan-status" class="alert alert-success hidden" style="margin-top: 14px;"></div>
+          <div id="scan-error" class="alert alert-error hidden" style="margin-top: 14px;"></div>
+
+          <div id="duplicate-alert" class="alert alert-warning hidden" style="margin-top: 14px;">
+            <div>
+              <strong data-i18n="duplicate_title">Duplicate Receipt Detected:</strong>
+              <span id="duplicate-details"></span>
+              <div style="font-size: 0.82rem; margin-top: 2px;" data-i18n="duplicate_hint">
+                An identical image hash is already saved in your records.
+              </div>
+            </div>
+          </div>
+
+          <div id="preview-wrapper" class="preview-box hidden">
+            <div class="preview-header">
+              <span data-i18n="preview_label">Receipt Preview</span>
+              <span id="ocr-mode-badge" class="cat-badge">OpenCV + OCR</span>
+            </div>
+            <div class="preview-img-wrap">
+              <img id="receipt-preview-img" src="" alt="Scanned Receipt Preview" />
+            </div>
+            <details class="raw-text-details">
+              <summary data-i18n="raw_ocr_label">View Extracted OCR Text</summary>
+              <pre id="ocr-raw-pre" class="raw-text-pre"></pre>
+            </details>
+          </div>
+        </div>
+
+        <!-- Right Pane: Editable Verification Form -->
+        <div class="verification-pane">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title" data-i18n="verify_title">Verify &amp; Save Details</h2>
+              <p class="card-subtitle" data-i18n="verify_subtitle">
+                Review extracted fields side-by-side before saving
+              </p>
+            </div>
+          </div>
+
+          <form id="verify-form" class="verify-grid">
+            <input type="hidden" id="verify-file-hash" />
+            <input type="hidden" id="verify-image-filename" />
+            <input type="hidden" id="verify-raw-text" />
+
+            <div class="form-group full-span">
+              <label for="verify-vendor" data-i18n="vendor_label">Vendor / Merchant</label>
+              <input
+                type="text"
+                id="verify-vendor"
+                class="form-control"
+                data-i18n-placeholder="vendor_placeholder"
+                placeholder="e.g. Naivas Supermarket"
+                required
+              />
+            </div>
+
+            <div class="form-group">
+              <label for="verify-date" data-i18n="date_label">Receipt Date</label>
+              <input type="date" id="verify-date" class="form-control" required />
+            </div>
+
+            <div class="form-group">
+              <label for="verify-category" data-i18n="category_label">Category</label>
+              <select id="verify-category" class="form-control">
+                <option value="Education" data-i18n="cat_education">Education</option>
+                <option value="Groceries" data-i18n="cat_groceries">Groceries</option>
+                <option value="Dining" data-i18n="cat_dining">Dining</option>
+                <option value="Transport" data-i18n="cat_transport">Transport</option>
+                <option value="Utilities" data-i18n="cat_utilities">Utilities</option>
+                <option value="Supplies" data-i18n="cat_supplies">Supplies</option>
+                <option value="Office &amp; Tech" data-i18n="cat_office">Office &amp; Tech</option>
+                <option value="Healthcare" data-i18n="cat_healthcare">Healthcare</option>
+                <option value="Other" data-i18n="cat_other">Other</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label for="verify-currency" data-i18n="currency_label">Currency</label>
+              <select id="verify-currency" class="form-control">
+                <option value="USD">USD ($) — US Dollar</option>
+                <option value="GBP">GBP (£) — British Pound</option>
+                <option value="EUR">EUR (€) — Euro</option>
+                <option value="TZS">TSh (TZS) — Tanzanian Shilling</option>
+                <option value="KES">KSh (KES) — Kenyan Shilling</option>
+                <option value="UGX">USh (UGX) — Ugandan Shilling</option>
+                <option value="ZAR">ZAR (R) — South African Rand</option>
+                <option value="NGN">NGN (₦) — Nigerian Naira</option>
+                <option value="INR">INR (₹) — Indian Rupee</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label for="verify-tax" id="verify-tax-label" data-i18n="tax_label">Tax / VAT ($)</label>
+              <input type="number" id="verify-tax" class="form-control" step="0.01" min="0" value="0.00" required />
+            </div>
+
+            <div class="form-group">
+              <label for="verify-total" id="verify-total-label" data-i18n="total_label">Total Amount ($)</label>
+              <input type="number" id="verify-total" class="form-control" step="0.01" min="0" value="0.00" required />
+            </div>
+
+            <div class="form-group">
+              <label for="verify-notes" data-i18n="notes_label">Notes (Optional)</label>
+              <input
+                type="text"
+                id="verify-notes"
+                class="form-control"
+                data-i18n-placeholder="notes_placeholder"
+                placeholder="Project code, payment method, or description"
+              />
+            </div>
+
+            <div class="verify-actions full-span">
+              <button type="submit" id="save-receipt-btn" class="btn btn-primary" data-i18n="save_receipt_btn">
+                Save Verified Receipt
+              </button>
+              <button type="button" id="reset-form-btn" class="btn btn-secondary" data-i18n="reset_form_btn">
+                Clear Form
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- Analytics Chart & Recent Receipts Table -->
+    <section class="analytics-grid">
+      <article class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title" data-i18n="chart_title">Spending by Category</h2>
+            <p class="card-subtitle" data-i18n="chart_subtitle">Category distribution across saved receipts</p>
+          </div>
+        </div>
+        <div class="chart-wrap">
+          <canvas id="category-chart" aria-label="Category breakdown chart"></canvas>
+        </div>
+        <div id="category-legend" class="category-legend"></div>
+      </article>
+
+      <article class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title" data-i18n="receipts_title">Recent Receipts</h2>
+            <p class="card-subtitle" data-i18n="receipts_subtitle">Search, filter, inspect, or export your records</p>
+          </div>
+
+          <div class="table-controls">
+            <input
+              type="search"
+              id="search-input"
+              class="form-control"
+              style="width: 185px;"
+              data-i18n-placeholder="search_placeholder"
+              placeholder="Search vendor or notes..."
+            />
+            <select id="filter-category" class="form-control" style="width: 155px;">
+              <option value="All" data-i18n="all_categories">All Categories</option>
+              <option value="Education" data-i18n="cat_education">Education</option>
+              <option value="Groceries" data-i18n="cat_groceries">Groceries</option>
+              <option value="Dining" data-i18n="cat_dining">Dining</option>
+              <option value="Transport" data-i18n="cat_transport">Transport</option>
+              <option value="Utilities" data-i18n="cat_utilities">Utilities</option>
+              <option value="Supplies" data-i18n="cat_supplies">Supplies</option>
+              <option value="Office &amp; Tech" data-i18n="cat_office">Office &amp; Tech</option>
+              <option value="Healthcare" data-i18n="cat_healthcare">Healthcare</option>
+              <option value="Other" data-i18n="cat_other">Other</option>
+            </select>
+            <button type="button" id="export-csv-btn" class="btn btn-primary btn-sm" data-i18n="export_csv_btn">
+              Export CSV
+            </button>
+          </div>
+        </div>
+
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th data-i18n="th_vendor">Vendor</th>
+                <th data-i18n="th_date">Date</th>
+                <th data-i18n="th_category">Category</th>
+                <th data-i18n="th_tax">Tax</th>
+                <th data-i18n="th_total">Total</th>
+                <th data-i18n="th_actions">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="receipts-tbody"></tbody>
+          </table>
+        </div>
+      </article>
+    </section>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+  <script src="/static/script.js"></script>
+</body>
+</html>
+

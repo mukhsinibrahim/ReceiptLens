@@ -1,0 +1,1 @@
+# Keep the uploads/ directory tracked in Git while ignoring user-uploaded receipt images via .gitignore.
