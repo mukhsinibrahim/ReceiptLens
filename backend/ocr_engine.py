@@ -15,9 +15,15 @@ from PIL import Image, ImageOps
 try:
     import easyocr  # type: ignore[import-not-found]
     _easyocr_import_error = None
-except ImportError as exc:  # pragma: no cover - fallback when easyocr is absent
+except Exception as exc:  # pragma: no cover - fallback when easyocr or torch DLLs fail
     easyocr = None  # type: ignore[assignment]
     _easyocr_import_error = str(exc)
+    print(
+        f"[ReceiptLens] EasyOCR unavailable ({exc}). "
+        "Falling back to Tesseract OCR. To enable EasyOCR on Windows, install "
+        "Microsoft Visual C++ Redistributable (x64): https://aka.ms/vs/17/release/vc_redist.x64.exe",
+        flush=True,
+    )
 
 # Pillow 10+ removed Image.ANTIALIAS; shim it after imports so EasyOCR's resize
 # helper stays compatible with Pillow 13 without triggering lint/import-order errors.

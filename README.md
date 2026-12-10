@@ -144,6 +144,7 @@ Then open **`http://127.0.0.1:5000`** in your browser.
 
 ## Troubleshooting
 
+- **`OSError: [WinError 126] ... c10.dll` / `Microsoft Visual C++ Redistributable is not installed`:** ReceiptLens automatically logs a warning and falls back to **Tesseract OCR** so the server still starts and scans receipts. To re-enable **EasyOCR**, install the official 64-bit [Microsoft Visual C++ Redistributable](https://aka.ms/vs/17/release/vc_redist.x64.exe) and restart `python backend/app.py`.
 - **"Network error starting demo session" in browser:** Make sure `python backend/app.py` is running and listening on `http://127.0.0.1:5000`, then press **`Ctrl + F5`** to clear cached Service Worker assets.
 - **Slow first scan or startup:** PyTorch and EasyOCR take ~15–30 seconds to initialize the CPU reader at startup; subsequent `/api/scan` calls reuse the global `reader` instance.
 - **Secondary OCR fallback on Windows:** `backend/ocr_engine.py` uses EasyOCR first and falls back to Tesseract at `C:\Program Files\Tesseract-OCR\tesseract.exe` (or `PATH`). Installing Tesseract OCR is optional unless EasyOCR fails.
