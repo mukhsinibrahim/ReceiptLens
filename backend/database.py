@@ -51,6 +51,9 @@ def init_db():
                 image_filename TEXT DEFAULT '',
                 raw_text TEXT DEFAULT '',
                 notes TEXT DEFAULT '',
+                source TEXT NOT NULL DEFAULT 'Receipt Scan',
+                provider TEXT DEFAULT '',
+                reference_id TEXT DEFAULT '',
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                 FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
             );
@@ -60,6 +63,23 @@ def init_db():
             CREATE INDEX IF NOT EXISTS idx_receipts_user_hash
                 ON receipts (user_id, file_hash);
             """
+        )
+        # Safe schema migration for existing SQLite databases created before Mobile Money sync
+        existing_cols = {
+            row["name"]
+            for row in conn.execute("PRAGMA table_info(receipts)").fetchall()
+        }
+        if "source" not in existing_cols:
+            conn.execute(
+                "ALTER TABLE receipts ADD COLUMN source TEXT NOT NULL DEFAULT 'Receipt Scan'"
+            )
+        if "provider" not in existing_cols:
+            conn.execute("ALTER TABLE receipts ADD COLUMN provider TEXT DEFAULT ''")
+        if "reference_id" not in existing_cols:
+            conn.execute("ALTER TABLE receipts ADD COLUMN reference_id TEXT DEFAULT ''")
+
+        conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_receipts_user_ref ON receipts (user_id, reference_id)"
         )
         conn.commit()
         seed_demo_data(conn)

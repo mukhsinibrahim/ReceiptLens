@@ -27,58 +27,146 @@
     <p class="splash-subtitle" data-i18n="splash_subtitle">Smart Receipt &amp; Invoice Detector</p>
   </div>
 
-  <!-- Top Navigation Bar -->
-  <header class="navbar">
-    <div class="navbar-inner">
-      <a href="/" class="brand">
+  <!-- Single Parallel Top Header Row: Main Floating Capsule + Companion Utility Pill -->
+  <header class="top-header-wrapper">
+    <nav class="floating-navbar" aria-label="Main navigation">
+      <!-- Left: Circular Brand Badge -->
+      <a href="#section-dashboard" class="nav-brand-circle" aria-label="ReceiptLens Home" title="ReceiptLens">
         <img src="/static/images/logo.svg" alt="ReceiptLens" />
-        <span>ReceiptLens</span>
-        <span class="brand-tag" data-i18n="brand_subtitle">Smart Receipt &amp; Invoice Detector</span>
       </a>
 
-      <div class="navbar-actions">
-        <label class="pill-select" for="currency-select" aria-label="Currency">
+      <!-- Center: Navigation Tabs -->
+      <div class="nav-links" role="tablist" aria-label="Dashboard sections">
+        <a href="#section-dashboard" class="nav-link active" data-section="section-dashboard" data-i18n="nav_dashboard">
+          Dashboard
+        </a>
+        <a href="#section-scanner" class="nav-link" data-section="section-scanner" data-i18n="nav_scan">
+          Scan Receipt
+        </a>
+        <a href="#section-analytics" class="nav-link" data-section="section-analytics" data-i18n="nav_analytics">
+          Analytics
+        </a>
+        <a href="#section-history" class="nav-link" data-section="section-history" data-i18n="nav_history">
+          History
+        </a>
+      </div>
+
+      <!-- Right: Live Currency Pill & Primary Action Pill -->
+      <div class="nav-right-pills">
+        <label class="nav-currency-pill" for="currency-select" aria-label="Currency">
           <span>💱</span>
           <select id="currency-select" aria-label="Select currency">
-            <option value="TZS">TSh (TZS) — Tanzanian Shilling</option>
-            <option value="USD">USD ($) — US Dollar</option>
-            <option value="EUR">EUR (€) — Euro</option>
-            <option value="KES">KSh (KES) — Kenyan Shilling</option>
-            <option value="GBP">GBP (£) — British Pound</option>
-            <option value="UGX">USh (UGX) — Ugandan Shilling</option>
-            <option value="ZAR">ZAR (R) — South African Rand</option>
-            <option value="NGN">NGN (₦) — Nigerian Naira</option>
-            <option value="INR">INR (₹) — Indian Rupee</option>
+            <option value="TZS">TSh (TZS)</option>
+            <option value="USD">USD ($)</option>
+            <option value="EUR">EUR (€)</option>
+            <option value="KES">KSh (KES)</option>
+            <option value="GBP">GBP (£)</option>
+            <option value="UGX">USh (UGX)</option>
+            <option value="ZAR">ZAR (R)</option>
+            <option value="NGN">NGN (₦)</option>
+            <option value="INR">INR (₹)</option>
           </select>
         </label>
-        <span id="exchange-rate-badge" class="rate-badge" aria-live="polite"></span>
 
-        <button type="button" id="lang-toggle" class="pill-toggle" aria-label="Toggle language">
-          <span>🌐</span>
-          <span class="lang-code">EN</span>
-          <span data-i18n="lang_label">EN / SW</span>
+        <button type="button" id="nav-scan-btn" class="nav-cta-pill" data-i18n="nav_scan_cta">
+          + Scan Receipt
         </button>
-
-        <button type="button" id="theme-toggle" class="pill-toggle" aria-label="Toggle theme">
-          <span class="theme-icon">🌙</span>
-          <span class="theme-label" data-i18n="theme_dark">Dark</span>
-        </button>
-
-        <div class="user-chip">
-          <span>{{ user.name }}</span>
-          {% if user.is_demo %}
-          <span class="demo-badge" data-i18n="demo_badge">Demo</span>
-          {% endif %}
-        </div>
-
-        <a href="/logout" class="btn btn-secondary btn-sm" data-i18n="logout_btn">Log Out</a>
       </div>
+    </nav>
+
+    <!-- Companion Floating Utility Pill (Parallel on the Right) -->
+    <div class="floating-utility-pill" aria-label="Preferences and account">
+      <button
+        type="button"
+        id="lang-toggle"
+        class="icon-pill-btn"
+        aria-label="Switch Language (EN / SW)"
+        title="Switch Language (EN / SW)"
+      >
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="10"></circle>
+          <path d="M2 12h20"></path>
+          <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
+        </svg>
+        <span class="lang-code">EN</span>
+      </button>
+
+      <button
+        type="button"
+        id="theme-toggle"
+        class="icon-circle-btn"
+        aria-label="Toggle Dark Mode"
+        title="Toggle Dark Mode"
+      >
+        <span class="theme-icon" aria-hidden="true">🌙</span>
+      </button>
+
+      <div class="user-menu-wrap">
+        <button
+          type="button"
+          id="user-menu-btn"
+          class="icon-circle-btn user-avatar-btn"
+          aria-haspopup="true"
+          aria-expanded="false"
+          aria-label="{{ user.name }}"
+          title="{{ user.name }}{% if user.is_demo %} (Demo){% endif %}"
+        >
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+            <circle cx="12" cy="7" r="4"></circle>
+          </svg>
+          {% if user.is_demo %}
+          <span class="avatar-demo-dot" title="DEMO">DEMO</span>
+          {% endif %}
+        </button>
+
+        <div id="user-dropdown-menu" class="user-dropdown-menu hidden" role="menu">
+          <div class="user-dropdown-header">
+            <strong>{{ user.name }}</strong>
+            <span>{{ user.email }}</span>
+            {% if user.is_demo %}
+            <span class="demo-badge" data-i18n="demo_badge">Demo</span>
+            {% endif %}
+          </div>
+          <a href="/logout" class="user-dropdown-logout" role="menuitem">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+              <polyline points="16 17 21 12 16 7"></polyline>
+              <line x1="21" y1="12" x2="9" y2="12"></line>
+            </svg>
+            <span data-i18n="logout_btn">Log Out</span>
+          </a>
+        </div>
+      </div>
+
+      <a
+        href="/logout"
+        class="icon-circle-btn logout-circle-btn"
+        aria-label="Log Out"
+        title="Log Out"
+      >
+        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+          <polyline points="16 17 21 12 16 7"></polyline>
+          <line x1="21" y1="12" x2="9" y2="12"></line>
+        </svg>
+      </a>
     </div>
   </header>
 
   <main class="container">
+    <!-- Subtle Live Market Rate & Mobile Money Sync Strip -->
+    <div class="market-status-strip">
+      <button type="button" id="open-mm-modal-btn" class="mm-sync-pill">
+        <span>📱</span>
+        <span data-i18n="mm_sync_btn">Mobile Money Sync</span>
+        <span class="mm-live-tag" data-i18n="mm_auto_tag">Auto</span>
+      </button>
+      <span id="exchange-rate-badge" class="rate-badge" aria-live="polite"></span>
+    </div>
+
     <!-- KPI Stats Row -->
-    <section class="stats-grid" aria-label="Spending summary">
+    <section id="section-dashboard" class="stats-grid nav-anchor-section" aria-label="Spending summary">
       <article class="stat-card">
         <span class="stat-label" data-i18n="stat_monthly_spend">Monthly Total Spend</span>
         <span class="stat-value" id="stat-monthly-spend">TSh 0</span>
@@ -107,7 +195,7 @@
     </section>
 
     <!-- Split-Screen Receipt Scanner & Side-by-Side Verification -->
-    <section class="card">
+    <section id="section-scanner" class="card nav-anchor-section">
       <div class="split-workspace">
         <!-- Left Pane: Camera / Upload + Preview + Duplicate Check -->
         <div class="scanner-pane">
@@ -271,8 +359,8 @@
       </div>
     </section>
 
-    <!-- Analytics Chart & Recent Receipts Table -->
-    <section class="analytics-grid">
+    <!-- Analytics Charts Row: Spending by Category + Budget Burn & Forecast -->
+    <section id="section-analytics" class="analytics-charts-grid nav-anchor-section">
       <article class="card">
         <div class="card-header">
           <div>
@@ -286,7 +374,58 @@
         <div id="category-legend" class="category-legend"></div>
       </article>
 
-      <article class="card">
+      <article id="budget-burn-card" class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title" data-i18n="burn_title">Budget Burn + Month-End Forecast</h2>
+            <p class="card-subtitle" data-i18n="burn_subtitle">
+              Cumulative daily spend vs. projected month-end trajectory
+            </p>
+          </div>
+          <span id="budget-status-pill" class="status-pill status-on-track" aria-live="polite">On Track</span>
+        </div>
+
+        <div class="budget-toolbar">
+          <label for="monthly-budget-input" class="budget-label" data-i18n="budget_goal_label">
+            Monthly Budget
+          </label>
+          <div class="budget-input-group">
+            <span id="monthly-budget-symbol" class="budget-currency-prefix">TSh</span>
+            <input
+              type="number"
+              id="monthly-budget-input"
+              class="form-control budget-input"
+              min="0"
+              step="any"
+              value="300000"
+              aria-label="Monthly Budget"
+            />
+          </div>
+        </div>
+
+        <div class="burn-chart-wrap">
+          <canvas id="budget-burn-chart" aria-label="Budget burn and month-end forecast chart"></canvas>
+        </div>
+
+        <div class="burn-summary-strip">
+          <div class="burn-metric">
+            <span class="burn-metric-label" data-i18n="burn_spent_label">Spent So Far</span>
+            <strong id="burn-spent-so-far">TSh 0</strong>
+          </div>
+          <div class="burn-metric">
+            <span class="burn-metric-label" data-i18n="burn_daily_avg_label">Daily Average</span>
+            <strong id="burn-daily-avg">TSh 0</strong>
+          </div>
+          <div class="burn-metric">
+            <span class="burn-metric-label" data-i18n="burn_projected_label">Projected Month-End</span>
+            <strong id="burn-projected-end">TSh 0</strong>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <!-- Recent Receipts Table -->
+    <section id="section-history" class="card nav-anchor-section">
         <div class="card-header">
           <div>
             <h2 class="card-title" data-i18n="receipts_title">Recent Receipts</h2>
@@ -335,9 +474,144 @@
             <tbody id="receipts-tbody"></tbody>
           </table>
         </div>
-      </article>
-    </section>
+      </section>
   </main>
+
+  <!-- Mobile Money Auto-Sync & Simulator Modal -->
+  <div id="mm-modal" class="mm-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="mm-modal-title">
+    <div class="mm-modal-card">
+      <div class="mm-modal-header">
+        <div>
+          <h2 id="mm-modal-title" class="card-title" data-i18n="mm_modal_title">Mobile Money Auto-Sync</h2>
+          <p class="card-subtitle" data-i18n="mm_modal_subtitle">
+            Automatically log M-Pesa, Tigo Pesa, Airtel Money, and AzamPesa payments
+          </p>
+        </div>
+        <button type="button" id="close-mm-modal-btn" class="icon-circle-btn" aria-label="Close modal">✕</button>
+      </div>
+
+      <div class="mm-tabs" role="tablist">
+        <button type="button" class="mm-tab-btn active" data-mm-tab="test" data-i18n="mm_tab_test">
+          Live Test / Paste SMS
+        </button>
+        <button type="button" class="mm-tab-btn" data-mm-tab="setup" data-i18n="mm_tab_setup">
+          Connect Real Phone
+        </button>
+      </div>
+
+      <!-- Tab 1: Live Test / Paste SMS -->
+      <div id="mm-tab-test" class="mm-tab-panel">
+        <div class="mm-presets-row">
+          <span class="mm-presets-label" data-i18n="mm_presets_label">Quick Presets:</span>
+          <div class="mm-presets">
+            <button type="button" class="mm-preset-btn active" data-mm-preset="M-Pesa">M-Pesa</button>
+            <button type="button" class="mm-preset-btn" data-mm-preset="Tigo Pesa">Tigo Pesa</button>
+            <button type="button" class="mm-preset-btn" data-mm-preset="Airtel Money">Airtel Money</button>
+            <button type="button" class="mm-preset-btn" data-mm-preset="AzamPesa">AzamPesa</button>
+          </div>
+        </div>
+
+        <form id="mm-test-form" class="mm-form">
+          <div class="form-group">
+            <label for="mm-provider-select" data-i18n="mm_provider_label">Mobile Money Provider</label>
+            <select id="mm-provider-select" class="form-control">
+              <option value="M-Pesa">M-Pesa (Vodacom)</option>
+              <option value="Tigo Pesa">Tigo Pesa / Mixx by Yas</option>
+              <option value="Airtel Money">Airtel Money</option>
+              <option value="AzamPesa">AzamPesa</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="mm-sms-input" data-i18n="mm_sms_label">Payment Confirmation SMS</label>
+            <textarea
+              id="mm-sms-input"
+              class="form-control mm-sms-textarea"
+              rows="4"
+              required
+            >BL98X72K Confirmed. You have paid Tsh 15,000.00 to Lipa Namba 5543210 - Java House Coffee on 11/12/2026 at 1:15 PM. New M-Pesa balance is Tsh 120,000.00.</textarea>
+          </div>
+
+          <div id="mm-result-box" class="alert hidden" role="status"></div>
+
+          <div class="verify-actions">
+            <button type="submit" id="mm-send-btn" class="btn btn-primary" data-i18n="mm_send_btn">
+              Send Payment Event
+            </button>
+            <button type="button" id="mm-new-ref-btn" class="btn btn-secondary btn-sm" data-i18n="mm_refresh_sample">
+              New Sample Ref
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Tab 2: Connect Real Phone (Webhook Setup) -->
+      <div id="mm-tab-setup" class="mm-tab-panel hidden">
+        <div class="mm-privacy-banner" role="region" aria-label="Privacy and Authorized Device Notice">
+          <div class="mm-privacy-header">
+            <span class="mm-privacy-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                <rect x="9" y="10" width="6" height="5" rx="1"></rect>
+                <path d="M10 10V8a2 2 0 0 1 4 0v2"></path>
+              </svg>
+            </span>
+            <p class="mm-privacy-copy">
+              <strong data-i18n="mm_privacy_title">Authorized Personal Use Only:</strong>
+              <span data-i18n="mm_privacy_body">Only connect your own personal mobile device to sync your own payment receipts. ReceiptLens only parses payment confirmation alerts and never reads personal chats.</span>
+            </p>
+          </div>
+          <label class="mm-consent-check" for="mm-device-consent">
+            <input type="checkbox" id="mm-device-consent" required />
+            <span data-i18n="mm_consent_checkbox">I confirm I am connecting my own authorized device</span>
+          </label>
+        </div>
+
+        <div id="mm-credentials-locked" class="mm-credentials-locked">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+            <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+          </svg>
+          <span data-i18n="mm_credentials_locked_hint">Confirm device authorization above to reveal your personal webhook URL and secret key.</span>
+        </div>
+
+        <div id="mm-credentials-section" class="mm-credentials-section hidden" aria-hidden="true">
+          <div class="mm-setup-block">
+            <label class="budget-label" data-i18n="mm_webhook_label">Webhook Endpoint (POST)</label>
+            <div class="mm-code-box">
+              <code id="mm-webhook-url">••••••••••••••••</code>
+              <button type="button" id="mm-copy-url-btn" class="btn btn-secondary btn-sm" data-i18n="mm_copy_btn">Copy</button>
+            </div>
+          </div>
+
+          <div class="mm-setup-block">
+            <label class="budget-label" data-i18n="mm_secret_label">Webhook Secret Key</label>
+            <div class="mm-code-box">
+              <code id="mm-secret-key">••••••••••••••••</code>
+              <button type="button" id="mm-copy-secret-btn" class="btn btn-secondary btn-sm" data-i18n="mm_copy_btn">Copy</button>
+            </div>
+          </div>
+
+          <div class="mm-setup-block">
+            <label class="budget-label" data-i18n="mm_payload_label">Sample JSON Payload</label>
+            <div class="mm-code-box mm-code-box-col">
+              <pre id="mm-sample-json" class="mm-json-pre"></pre>
+              <button type="button" id="mm-copy-json-btn" class="btn btn-secondary btn-sm" data-i18n="mm_copy_btn">Copy</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="mm-setup-block">
+          <strong class="budget-label" data-i18n="mm_steps_heading">3-Step Android SMS Forwarder Setup (MacroDroid / Tasker)</strong>
+          <ol id="mm-setup-steps" class="mm-steps-list">
+            <li>Install MacroDroid or Tasker on your Android phone and trigger on incoming SMS from M-Pesa, Mixx/Tigo Pesa, Airtel Money, or AzamPesa.</li>
+            <li>Add an HTTP POST action to the webhook URL above with <code>Content-Type: application/json</code>.</li>
+            <li>Send the SMS text in <code>"sms_text"</code> with your <code>"secret_key"</code>—ReceiptLens logs it automatically and skips duplicate reference IDs.</li>
+          </ol>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 

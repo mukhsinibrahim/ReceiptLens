@@ -8,6 +8,8 @@
   const THEME_KEY = "receiptlens_theme";
   const LANG_KEY = "receiptlens_lang";
   const CURRENCY_KEY = "receiptlens_currency";
+  const BUDGET_KEY = "receiptlens_monthly_budget_tzs";
+  const DEFAULT_BUDGET_TZS = 300000;
 
   const CURRENCIES = {
     TZS: { code: "TZS", symbol: "TSh", prefix: "TSh ", decimals: 0 },
@@ -49,6 +51,11 @@
     en: {
       brand_subtitle: "Smart Receipt & Invoice Detector",
       splash_subtitle: "Smart Receipt & Invoice Detector",
+      nav_dashboard: "Dashboard",
+      nav_scan: "Scan Receipt",
+      nav_analytics: "Analytics",
+      nav_history: "History",
+      nav_scan_cta: "+ Scan Receipt",
       lang_label: "EN / SW",
       theme_light: "Light",
       theme_dark: "Dark",
@@ -111,6 +118,41 @@
       reset_form_btn: "Clear Form",
       chart_title: "Spending by Category",
       chart_subtitle: "Category distribution across saved receipts",
+      burn_title: "Budget Burn + Month-End Forecast",
+      burn_subtitle: "Cumulative daily spend vs. projected month-end trajectory",
+      budget_goal_label: "Monthly Budget",
+      burn_spent_label: "Spent So Far",
+      burn_daily_avg_label: "Daily Average",
+      burn_projected_label: "Projected Month-End",
+      burn_actual_line: "Actual Cumulative Spend",
+      burn_forecast_line: "Projected Month-End",
+      burn_ceiling_line: "Monthly Budget",
+      burn_on_track: "On Track",
+      burn_overrun: "Projected Overrun",
+      burn_day_prefix: "Day",
+      mm_sync_btn: "Mobile Money Sync",
+      mm_auto_tag: "Auto",
+      mm_modal_title: "Mobile Money Auto-Sync",
+      mm_modal_subtitle: "Automatically log M-Pesa, Tigo Pesa, Airtel Money, and AzamPesa payments",
+      mm_tab_test: "Live Test / Paste SMS",
+      mm_tab_setup: "Connect Real Phone",
+      mm_presets_label: "Quick Presets:",
+      mm_provider_label: "Mobile Money Provider",
+      mm_sms_label: "Payment Confirmation SMS",
+      mm_send_btn: "Send Payment Event",
+      mm_refresh_sample: "New Sample Ref",
+      mm_webhook_label: "Webhook Endpoint (POST)",
+      mm_secret_label: "Webhook Secret Key",
+      mm_payload_label: "Sample JSON Payload",
+      mm_steps_heading: "3-Step Android SMS Forwarder Setup (MacroDroid / Tasker)",
+      mm_privacy_title: "Authorized Personal Use Only:",
+      mm_privacy_body: "Only connect your own personal mobile device to sync your own payment receipts. ReceiptLens only parses payment confirmation alerts and never reads personal chats.",
+      mm_consent_checkbox: "I confirm I am connecting my own authorized device",
+      mm_credentials_locked_hint: "Confirm device authorization above to reveal your personal webhook URL and secret key.",
+      mm_copy_btn: "Copy",
+      mm_copied_toast: "Copied to clipboard.",
+      mm_synced_toast: "Mobile money payment synced!",
+      paper_scan_badge: "Receipt Scan",
       receipts_title: "Recent Receipts",
       receipts_subtitle: "Search, filter, inspect, or export your records",
       search_placeholder: "Search vendor or notes...",
@@ -145,6 +187,11 @@
     sw: {
       brand_subtitle: "Kitambuzi Mahiri cha Risiti na Ankara",
       splash_subtitle: "Kitambuzi Mahiri cha Risiti na Ankara",
+      nav_dashboard: "Dashibodi",
+      nav_scan: "Changanua Risiti",
+      nav_analytics: "Takwimu",
+      nav_history: "Historia",
+      nav_scan_cta: "+ Changanua Risiti",
       lang_label: "SW / EN",
       theme_light: "Mwanga",
       theme_dark: "Giza",
@@ -207,6 +254,41 @@
       reset_form_btn: "Futa Fomu",
       chart_title: "Matumizi kwa Kundi",
       chart_subtitle: "Mgawanyo wa matumizi kwenye risiti zako",
+      burn_title: "Matumizi ya Bajeti + Utabiri wa Mwisho wa Mwezi",
+      burn_subtitle: "Jumla ya matumizi ya kila siku dhidi ya makadirio ya mwisho wa mwezi",
+      budget_goal_label: "Bajeti ya Mwezi",
+      burn_spent_label: "Matumizi Hadi Sasa",
+      burn_daily_avg_label: "Wastani kwa Siku",
+      burn_projected_label: "Makadirio Mwisho wa Mwezi",
+      burn_actual_line: "Matumizi Halisi",
+      burn_forecast_line: "Makadirio ya Mwisho wa Mwezi",
+      burn_ceiling_line: "Kikomo cha Bajeti",
+      burn_on_track: "Ndani ya Bajeti",
+      burn_overrun: "Inavuka Bajeti",
+      burn_day_prefix: "Siku",
+      mm_sync_btn: "Usawazishaji wa Simu",
+      mm_auto_tag: "Moja kwa moja",
+      mm_modal_title: "Usawazishaji wa Pesa kwa Simu",
+      mm_modal_subtitle: "Rekodi malipo ya M-Pesa, Tigo Pesa, Airtel Money, na AzamPesa moja kwa moja",
+      mm_tab_test: "Jaribu Moja kwa Moja / Bandika SMS",
+      mm_tab_setup: "Unganisha Simu Halisi",
+      mm_presets_label: "Mifano ya Haraka:",
+      mm_provider_label: "Mtandao wa Malipo",
+      mm_sms_label: "Ujumbe wa Uthibitisho (SMS)",
+      mm_send_btn: "Tuma Tukio la Malipo",
+      mm_refresh_sample: "Namba Mpya ya Mfano",
+      mm_webhook_label: "Anwani ya Webhook (POST)",
+      mm_secret_label: "Ufunguo wa Siri wa Webhook",
+      mm_payload_label: "Mfano wa JSON Payload",
+      mm_steps_heading: "Hatua 3 za Kuunganisha Simu ya Android (MacroDroid / Tasker)",
+      mm_privacy_title: "Matumizi Binafsi Yaliyoidhinishwa Pekee:",
+      mm_privacy_body: "Unganisha simu yako binafsi pekee ili kusawazisha risiti zako za malipo. ReceiptLens inasoma ujumbe wa uthibitisho wa malipo pekee na kamwe haisomi mazungumzo yako binafsi.",
+      mm_consent_checkbox: "Nathibitisha kuwa ninaunganisha kifaa changu binafsi kilichoidhinishwa",
+      mm_credentials_locked_hint: "Thibitisha idhini ya kifaa hapo juu ili kuona anwani yako ya webhook na ufunguo wa siri.",
+      mm_copy_btn: "Nakili",
+      mm_copied_toast: "Imenakiliwa.",
+      mm_synced_toast: "Malipo ya simu yamehifadhiwa!",
+      paper_scan_badge: "Picha ya Risiti",
       receipts_title: "Risiti za Hivi Karibuni",
       receipts_subtitle: "Tafuta, chuja, hariri, au pakua rekodi zako",
       search_placeholder: "Tafuta muuzaji au maelezo...",
@@ -245,7 +327,12 @@
   let currentTheme = localStorage.getItem(THEME_KEY) || "light";
   let currentCurrency = localStorage.getItem(CURRENCY_KEY) || "TZS";
   if (!CURRENCIES[currentCurrency]) currentCurrency = "TZS";
+  let monthlyBudgetTZS = Number(localStorage.getItem(BUDGET_KEY));
+  if (!Number.isFinite(monthlyBudgetTZS) || monthlyBudgetTZS < 0) {
+    monthlyBudgetTZS = DEFAULT_BUDGET_TZS;
+  }
   let chartInstance = null;
+  let budgetChartInstance = null;
   let lastStats = null;
   let currentReceipts = [];
   let editingReceiptId = null;
@@ -283,10 +370,12 @@
       if (labelSpan) {
         labelSpan.textContent = currentTheme === "dark" ? t("theme_light") : t("theme_dark");
       }
+      themeBtn.title = currentTheme === "dark" ? "Switch to Light Mode" : "Toggle Dark Mode";
     }
 
     if (lastStats) {
       renderCategoryChart(lastStats.category_breakdown || {});
+      renderBudgetBurnChart();
     }
   }
 
@@ -326,6 +415,7 @@
     }
     if (lastStats) {
       renderCategoryChart(lastStats.category_breakdown || {});
+      renderBudgetBurnChart();
     }
   }
 
@@ -459,9 +549,12 @@
     updateConversionPreview();
     updateDuplicateBanner();
     updateRateBadge();
+    syncBudgetInputDisplay();
 
     if (lastStats) {
       renderStats(lastStats);
+    } else {
+      renderBudgetBurnChart();
     }
     if (currentReceipts.length > 0 || document.getElementById("receipts-tbody")) {
       renderReceiptsTable(currentReceipts);
@@ -738,6 +831,284 @@
     }
 
     renderCategoryChart(stats.category_breakdown || {});
+    renderBudgetBurnChart();
+  }
+
+  function syncBudgetInputDisplay() {
+    const budgetInput = document.getElementById("monthly-budget-input");
+    const prefixEl = document.getElementById("monthly-budget-symbol");
+    const meta = getCurrencyMeta(currentCurrency);
+    if (prefixEl) prefixEl.textContent = meta.symbol;
+    if (budgetInput && document.activeElement !== budgetInput) {
+      const converted = convertFromTZS(monthlyBudgetTZS, currentCurrency);
+      budgetInput.step = meta.decimals === 0 ? "1" : "0.01";
+      budgetInput.value = meta.decimals === 0 ? String(Math.round(converted)) : converted.toFixed(2);
+    }
+  }
+
+  function buildDailySpendSeries() {
+    const now = new Date();
+    const year = now.getFullYear();
+    const monthIndex = now.getMonth();
+    const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
+    const currentDay = Math.min(Math.max(1, now.getDate()), daysInMonth);
+    const currentMonthPrefix = `${year}-${String(monthIndex + 1).padStart(2, "0")}`;
+
+    const dailyMap = {};
+    if (lastStats && lastStats.current_month_daily_spend) {
+      Object.entries(lastStats.current_month_daily_spend).forEach(([d, val]) => {
+        const dayNum = parseInt(d, 10);
+        if (dayNum >= 1 && dayNum <= daysInMonth) {
+          dailyMap[dayNum] = Number(val || 0);
+        }
+      });
+    } else {
+      currentReceipts.forEach((r) => {
+        if ((r.receipt_date || "").startsWith(currentMonthPrefix)) {
+          const dayNum = parseInt((r.receipt_date || "").split("-")[2], 10);
+          if (dayNum >= 1 && dayNum <= daysInMonth) {
+            dailyMap[dayNum] = (dailyMap[dayNum] || 0) + Number(r.total || 0);
+          }
+        }
+      });
+    }
+
+    const labels = [];
+    const actualTZS = [];
+    let runningTZS = 0;
+    for (let day = 1; day <= daysInMonth; day++) {
+      labels.push(`${t("burn_day_prefix")} ${day}`);
+      if (day <= currentDay) {
+        runningTZS += dailyMap[day] || 0;
+        actualTZS.push(runningTZS);
+      } else {
+        actualTZS.push(null);
+      }
+    }
+
+    const spentSoFarTZS = runningTZS;
+    const dailyAvgTZS = spentSoFarTZS / currentDay;
+    const projectedTZS = [];
+    for (let day = 1; day <= daysInMonth; day++) {
+      if (day < currentDay) {
+        projectedTZS.push(null);
+      } else if (day === currentDay) {
+        projectedTZS.push(spentSoFarTZS);
+      } else {
+        projectedTZS.push(spentSoFarTZS + dailyAvgTZS * (day - currentDay));
+      }
+    }
+
+    const projectedEndTZS = spentSoFarTZS + dailyAvgTZS * (daysInMonth - currentDay);
+    const budgetSeriesTZS = Array.from({ length: daysInMonth }, () => monthlyBudgetTZS);
+
+    let crossingDay = null;
+    if (monthlyBudgetTZS > 0) {
+      for (let idx = 0; idx < daysInMonth; idx++) {
+        const val = actualTZS[idx] !== null ? actualTZS[idx] : projectedTZS[idx];
+        if (val !== null && val > monthlyBudgetTZS) {
+          crossingDay = idx + 1;
+          break;
+        }
+      }
+    }
+
+    return {
+      daysInMonth,
+      currentDay,
+      labels,
+      actualTZS,
+      projectedTZS,
+      budgetSeriesTZS,
+      spentSoFarTZS,
+      dailyAvgTZS,
+      projectedEndTZS,
+      crossingDay
+    };
+  }
+
+  function renderBudgetBurnChart() {
+    const canvas = document.getElementById("budget-burn-chart");
+    if (!canvas) return;
+
+    const model = buildDailySpendSeries();
+    const meta = getCurrencyMeta(currentCurrency);
+    const toDisplay = (tzs) => (tzs === null ? null : Number(convertFromTZS(tzs, currentCurrency).toFixed(meta.decimals)));
+
+    const actualData = model.actualTZS.map(toDisplay);
+    const forecastData = model.projectedTZS.map(toDisplay);
+    const budgetData = model.budgetSeriesTZS.map(toDisplay);
+
+    const spentEl = document.getElementById("burn-spent-so-far");
+    const avgEl = document.getElementById("burn-daily-avg");
+    const projEl = document.getElementById("burn-projected-end");
+    if (spentEl) spentEl.textContent = formatMoney(model.spentSoFarTZS);
+    if (avgEl) avgEl.textContent = formatMoney(model.dailyAvgTZS);
+    if (projEl) projEl.textContent = formatMoney(model.projectedEndTZS);
+
+    const pillEl = document.getElementById("budget-status-pill");
+    if (pillEl) {
+      const isOverrun = monthlyBudgetTZS > 0 && model.projectedEndTZS > monthlyBudgetTZS;
+      pillEl.classList.toggle("status-overrun", isOverrun);
+      pillEl.classList.toggle("status-on-track", !isOverrun);
+      if (isOverrun) {
+        const estText = formatMoney(model.projectedEndTZS);
+        const dayHint = model.crossingDay ? ` • ${t("burn_day_prefix")} ${model.crossingDay}` : "";
+        pillEl.textContent = `${t("burn_overrun")} (${estText}${dayHint})`;
+      } else {
+        pillEl.textContent = `${t("burn_on_track")} • ${formatMoney(model.projectedEndTZS)}`;
+      }
+    }
+
+    if (typeof window.Chart !== "undefined") {
+      if (budgetChartInstance) {
+        budgetChartInstance.destroy();
+      }
+
+      const isDark = currentTheme === "dark";
+      const tickColor = isDark ? "#94a3b8" : "#64748b";
+      const gridColor = isDark ? "rgba(148, 163, 184, 0.12)" : "rgba(15, 23, 42, 0.07)";
+      const ceilingColor = isDark ? "#64748b" : "#94a3b8";
+
+      budgetChartInstance = new window.Chart(canvas.getContext("2d"), {
+        type: "line",
+        data: {
+          labels: model.labels,
+          datasets: [
+            {
+              label: t("burn_actual_line"),
+              data: actualData,
+              borderColor: "#059669",
+              backgroundColor: "rgba(5, 150, 105, 0.14)",
+              borderWidth: 2.5,
+              pointRadius: 2.5,
+              pointHoverRadius: 5,
+              fill: true,
+              tension: 0.28,
+              spanGaps: false
+            },
+            {
+              label: t("burn_forecast_line"),
+              data: forecastData,
+              borderColor: "#f97316",
+              backgroundColor: "rgba(249, 115, 22, 0.06)",
+              borderWidth: 2.25,
+              borderDash: [6, 5],
+              pointRadius: 0,
+              pointHoverRadius: 4,
+              fill: false,
+              tension: 0.1,
+              spanGaps: false
+            },
+            {
+              label: t("burn_ceiling_line"),
+              data: budgetData,
+              borderColor: ceilingColor,
+              borderWidth: 1.5,
+              borderDash: [4, 4],
+              pointRadius: 0,
+              pointHoverRadius: 0,
+              fill: false
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: {
+            mode: "index",
+            intersect: false
+          },
+          plugins: {
+            legend: {
+              position: "bottom",
+              labels: {
+                color: tickColor,
+                usePointStyle: true,
+                boxWidth: 8,
+                font: { size: 11, weight: "600" }
+              }
+            },
+            tooltip: {
+              callbacks: {
+                label: (ctx) =>
+                  ctx.raw === null ? null : `${ctx.dataset.label}: ${formatConvertedAmount(ctx.raw)}`
+              }
+            }
+          },
+          scales: {
+            x: {
+              grid: { display: false },
+              ticks: {
+                color: tickColor,
+                maxTicksLimit: 7,
+                font: { size: 11 }
+              }
+            },
+            y: {
+              beginAtZero: true,
+              grid: { color: gridColor },
+              ticks: {
+                color: tickColor,
+                font: { size: 11 },
+                callback: (val) => formatConvertedAmount(val)
+              }
+            }
+          }
+        }
+      });
+      return;
+    }
+
+    // Minimal Canvas 2D fallback if Chart.js is unreachable offline
+    const ctx = canvas.getContext("2d");
+    const w = (canvas.width = canvas.parentElement.clientWidth || 360);
+    const h = (canvas.height = 240);
+    ctx.clearRect(0, 0, w, h);
+    const pad = 28;
+    const allVals = [...actualData, ...forecastData, ...budgetData].filter((v) => v !== null);
+    const maxVal = Math.max(1, ...allVals);
+    const toX = (idx) => pad + (idx / Math.max(1, model.daysInMonth - 1)) * (w - pad * 2);
+    const toY = (val) => h - pad - (val / maxVal) * (h - pad * 2);
+
+    const drawSeries = (series, color, dashed) => {
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2;
+      if (dashed) ctx.setLineDash([5, 4]);
+      ctx.beginPath();
+      let started = false;
+      series.forEach((v, i) => {
+        if (v === null) return;
+        const x = toX(i);
+        const y = toY(v);
+        if (!started) {
+          ctx.moveTo(x, y);
+          started = true;
+        } else {
+          ctx.lineTo(x, y);
+        }
+      });
+      ctx.stroke();
+      ctx.restore();
+    };
+
+    drawSeries(budgetData, "#94a3b8", true);
+    drawSeries(forecastData, "#f97316", true);
+    drawSeries(actualData, "#059669", false);
+  }
+
+  function getProviderBadgeHtml(receipt) {
+    if (receipt.source === "Mobile Money" || receipt.provider) {
+      const prov = receipt.provider || "M-Pesa";
+      const lower = prov.toLowerCase();
+      let cls = "provider-mpesa";
+      if (lower.includes("tigo") || lower.includes("mixx")) cls = "provider-tigo";
+      else if (lower.includes("airtel")) cls = "provider-airtel";
+      else if (lower.includes("azam")) cls = "provider-azam";
+      return `<span class="provider-badge ${cls}">${escapeHtml(prov)}</span>`;
+    }
+    return `<span class="provider-badge provider-scan">${escapeHtml(t("paper_scan_badge"))}</span>`;
   }
 
   function renderReceiptsTable(receipts) {
@@ -754,7 +1125,10 @@
         (r) => `
       <tr>
         <td>
-          <strong>${escapeHtml(r.vendor)}</strong>
+          <div class="vendor-cell-top">
+            <strong>${escapeHtml(r.vendor)}</strong>
+            ${getProviderBadgeHtml(r)}
+          </div>
           ${r.notes ? `<div style="font-size:0.78rem;color:var(--text-subtle)">${escapeHtml(r.notes)}</div>` : ""}
         </td>
         <td>${escapeHtml(r.receipt_date)}</td>
@@ -1127,6 +1501,67 @@
     }
 
     loadReceipts();
+    syncBudgetInputDisplay();
+
+    const budgetInput = document.getElementById("monthly-budget-input");
+    if (budgetInput) {
+      budgetInput.addEventListener("input", () => {
+        const entered = parseFloat(budgetInput.value);
+        if (!Number.isFinite(entered) || entered < 0) return;
+        monthlyBudgetTZS = convertToTZS(entered, currentCurrency);
+        localStorage.setItem(BUDGET_KEY, String(Math.round(monthlyBudgetTZS * 100) / 100));
+        renderBudgetBurnChart();
+      });
+    }
+
+    // Floating capsule navigation active-tab & "+ Scan Receipt" CTA behavior
+    const navLinks = Array.from(document.querySelectorAll(".nav-link[data-section]"));
+    const navScanBtn = document.getElementById("nav-scan-btn");
+
+    function setActiveNavTab(sectionId) {
+      navLinks.forEach((link) => {
+        link.classList.toggle("active", link.getAttribute("data-section") === sectionId);
+      });
+    }
+
+    navLinks.forEach((link) => {
+      link.addEventListener("click", () => {
+        const targetId = link.getAttribute("data-section");
+        if (targetId) setActiveNavTab(targetId);
+      });
+    });
+
+    if (navScanBtn) {
+      navScanBtn.addEventListener("click", () => {
+        const scannerSection = document.getElementById("section-scanner");
+        if (scannerSection) {
+          scannerSection.scrollIntoView({ behavior: "smooth", block: "start" });
+          setActiveNavTab("section-scanner");
+        }
+        if (dropzone) {
+          dropzone.focus({ preventScroll: true });
+        }
+      });
+    }
+
+    if (typeof IntersectionObserver !== "undefined" && navLinks.length > 0) {
+      const observer = new IntersectionObserver(
+        (entries) => {
+          const visible = entries
+            .filter((entry) => entry.isIntersecting)
+            .sort((a, b) => b.intersectionRatio - a.intersectionRatio);
+          if (visible.length > 0) {
+            setActiveNavTab(visible[0].target.id);
+          }
+        },
+        { rootMargin: "-25% 0px -55% 0px", threshold: [0.15, 0.4] }
+      );
+
+      navLinks.forEach((link) => {
+        const sec = document.getElementById(link.getAttribute("data-section"));
+        if (sec) observer.observe(sec);
+      });
+    }
   }
 
   /* ========================================================================
@@ -1179,8 +1614,263 @@
       });
     }
 
+    const userMenuBtn = document.getElementById("user-menu-btn");
+    const userDropdown = document.getElementById("user-dropdown-menu");
+    if (userMenuBtn && userDropdown) {
+      userMenuBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const isOpen = !userDropdown.classList.contains("hidden");
+        userDropdown.classList.toggle("hidden", isOpen);
+        userMenuBtn.setAttribute("aria-expanded", String(!isOpen));
+      });
+
+      document.addEventListener("click", (e) => {
+        if (!userDropdown.contains(e.target) && !userMenuBtn.contains(e.target)) {
+          userDropdown.classList.add("hidden");
+          userMenuBtn.setAttribute("aria-expanded", "false");
+        }
+      });
+
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") {
+          userDropdown.classList.add("hidden");
+          userMenuBtn.setAttribute("aria-expanded", "false");
+        }
+      });
+    }
+
     initAuthPages();
     initDashboard();
+    initMobileMoneyModal();
   });
+
+  function initMobileMoneyModal() {
+    const openBtn = document.getElementById("open-mm-modal-btn");
+    const closeBtn = document.getElementById("close-mm-modal-btn");
+    const modal = document.getElementById("mm-modal");
+    if (!openBtn || !modal) return;
+
+    const tabBtns = Array.from(modal.querySelectorAll(".mm-tab-btn"));
+    const testPanel = document.getElementById("mm-tab-test");
+    const setupPanel = document.getElementById("mm-tab-setup");
+    const presetBtns = Array.from(modal.querySelectorAll(".mm-preset-btn"));
+    const providerSelect = document.getElementById("mm-provider-select");
+    const smsInput = document.getElementById("mm-sms-input");
+    const testForm = document.getElementById("mm-test-form");
+    const newRefBtn = document.getElementById("mm-new-ref-btn");
+    const resultBox = document.getElementById("mm-result-box");
+    const webhookUrlEl = document.getElementById("mm-webhook-url");
+    const secretKeyEl = document.getElementById("mm-secret-key");
+    const sampleJsonEl = document.getElementById("mm-sample-json");
+    const stepsEl = document.getElementById("mm-setup-steps");
+    const copyUrlBtn = document.getElementById("mm-copy-url-btn");
+    const copySecretBtn = document.getElementById("mm-copy-secret-btn");
+    const copyJsonBtn = document.getElementById("mm-copy-json-btn");
+    const consentCheckbox = document.getElementById("mm-device-consent");
+    const credentialsLockedEl = document.getElementById("mm-credentials-locked");
+    const credentialsSectionEl = document.getElementById("mm-credentials-section");
+
+    const webhookInfo = {
+      webhook_url: `${window.location.origin}/api/webhooks/mobile-money`,
+      secret_key: "my_receiptlens_key",
+      sample_payload: {
+        provider: "M-Pesa",
+        secret_key: "my_receiptlens_key",
+        sms_text:
+          "BL98X72K Confirmed. You have paid Tsh 15,000.00 to Java House Coffee on 11/12/2026 at 1:15 PM. New balance is Tsh 120,000.00."
+      }
+    };
+
+    const syncConsentReveal = () => {
+      const isConsented = Boolean(consentCheckbox && consentCheckbox.checked);
+      if (credentialsSectionEl) {
+        credentialsSectionEl.classList.toggle("hidden", !isConsented);
+        credentialsSectionEl.setAttribute("aria-hidden", String(!isConsented));
+      }
+      if (credentialsLockedEl) {
+        credentialsLockedEl.classList.toggle("hidden", isConsented);
+      }
+      if (isConsented) {
+        if (webhookUrlEl) webhookUrlEl.textContent = webhookInfo.webhook_url;
+        if (secretKeyEl) secretKeyEl.textContent = webhookInfo.secret_key;
+        if (sampleJsonEl) {
+          sampleJsonEl.textContent = JSON.stringify(webhookInfo.sample_payload, null, 2);
+        }
+      } else {
+        if (webhookUrlEl) webhookUrlEl.textContent = "••••••••••••••••";
+        if (secretKeyEl) secretKeyEl.textContent = "••••••••••••••••";
+        if (sampleJsonEl) sampleJsonEl.textContent = "";
+      }
+    };
+
+    const randomRef = (prefix) =>
+      `${prefix}${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
+
+    const buildSampleSms = (provider) => {
+      const today = new Date();
+      const dd = String(today.getDate()).padStart(2, "0");
+      const mm = String(today.getMonth() + 1).padStart(2, "0");
+      const yyyy = today.getFullYear();
+      const dateSlash = `${dd}/${mm}/${yyyy}`;
+
+      if (provider === "Tigo Pesa") {
+        const ref = randomRef("TP");
+        return `Umefanikiwa kulipa TZS 25,000 kwa Lipa Namba 660192 - Naivas Supermarket tarehe ${dateSlash}. Ref: ${ref}. Salio jipya ni TZS 94,500.`;
+      }
+      if (provider === "Airtel Money") {
+        const ref = randomRef("AM");
+        return `Txn ID: ${ref} Confirmed. You have paid 18,500/= to Shell Station Westlands on ${dateSlash}. Fee: 500/=. New balance is 72,000/=.`;
+      }
+      if (provider === "AzamPesa") {
+        const ref = randomRef("AZ");
+        return `AzamPesa Confirmed. Ref: ${ref}. Paid Tsh 32,000 to City Power & Electric LUKU on ${dateSlash}. New balance is Tsh 68,000.`;
+      }
+      const ref = randomRef("BL");
+      return `${ref} Confirmed. You have paid Tsh 15,000.00 to Lipa Namba 5543210 - Java House Coffee on ${dateSlash} at 1:15 PM. New M-Pesa balance is Tsh 120,000.00.`;
+    };
+
+    const setPreset = (provider) => {
+      presetBtns.forEach((btn) =>
+        btn.classList.toggle("active", btn.getAttribute("data-mm-preset") === provider)
+      );
+      if (providerSelect) providerSelect.value = provider;
+      if (smsInput) smsInput.value = buildSampleSms(provider);
+      if (resultBox) resultBox.classList.add("hidden");
+    };
+
+    const loadWebhookInfo = async () => {
+      try {
+        const res = await fetch("/api/webhooks/status");
+        if (!res.ok) return;
+        const data = await res.json();
+        if (!data.success) return;
+        if (data.webhook_url) webhookInfo.webhook_url = data.webhook_url;
+        if (data.secret_key) webhookInfo.secret_key = data.secret_key;
+        if (data.sample_payload) webhookInfo.sample_payload = data.sample_payload;
+        if (stepsEl && Array.isArray(data.instructions)) {
+          stepsEl.innerHTML = data.instructions
+            .map((step) => `<li>${escapeHtml(step)}</li>`)
+            .join("");
+        }
+        syncConsentReveal();
+      } catch (_err) {
+        // Keep static defaults if offline
+      }
+    };
+
+    const openModal = () => {
+      if (consentCheckbox) consentCheckbox.checked = false;
+      syncConsentReveal();
+      modal.classList.remove("hidden");
+      loadWebhookInfo();
+    };
+
+    const closeModal = () => {
+      modal.classList.add("hidden");
+    };
+
+    openBtn.addEventListener("click", openModal);
+    if (closeBtn) closeBtn.addEventListener("click", closeModal);
+    modal.addEventListener("click", (e) => {
+      if (e.target === modal) closeModal();
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && !modal.classList.contains("hidden")) closeModal();
+    });
+
+    tabBtns.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const target = btn.getAttribute("data-mm-tab");
+        tabBtns.forEach((b) => b.classList.toggle("active", b === btn));
+        if (testPanel) testPanel.classList.toggle("hidden", target !== "test");
+        if (setupPanel) setupPanel.classList.toggle("hidden", target !== "setup");
+      });
+    });
+
+    presetBtns.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        setPreset(btn.getAttribute("data-mm-preset") || "M-Pesa");
+      });
+    });
+
+    if (providerSelect) {
+      providerSelect.addEventListener("change", () => {
+        setPreset(providerSelect.value);
+      });
+    }
+
+    if (newRefBtn) {
+      newRefBtn.addEventListener("click", () => {
+        setPreset((providerSelect && providerSelect.value) || "M-Pesa");
+      });
+    }
+
+    if (testForm) {
+      testForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        if (resultBox) resultBox.classList.add("hidden");
+        const sendBtn = document.getElementById("mm-send-btn");
+        if (sendBtn) sendBtn.disabled = true;
+
+        try {
+          const res = await fetch("/api/webhooks/mobile-money", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              provider: providerSelect ? providerSelect.value : "M-Pesa",
+              sms_text: smsInput ? smsInput.value.trim() : ""
+            })
+          });
+          const data = await res.json();
+          if (!res.ok || !data.success) {
+            if (resultBox) {
+              resultBox.className = res.status === 409 ? "alert alert-warning" : "alert alert-error";
+              resultBox.textContent = data.error || "Could not process mobile money SMS.";
+            }
+            return;
+          }
+
+          if (resultBox) {
+            resultBox.className = "alert alert-success";
+            resultBox.textContent = `${data.receipt.provider}: ${data.receipt.vendor} • ${formatMoney(
+              data.receipt.total
+            )} (Ref: ${data.receipt.reference_id})`;
+          }
+          await loadReceipts();
+          showToast(t("mm_synced_toast"));
+        } catch (_err) {
+          if (resultBox) {
+            resultBox.className = "alert alert-error";
+            resultBox.textContent = "Network error sending payment event.";
+          }
+        } finally {
+          if (sendBtn) sendBtn.disabled = false;
+        }
+      });
+    }
+
+    const wireCopy = (btn, getText) => {
+      if (!btn) return;
+      btn.addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(getText());
+          showToast(t("mm_copied_toast"));
+        } catch (_err) {
+          // Fallback ignored if clipboard blocked
+        }
+      });
+    };
+
+    if (consentCheckbox) {
+      consentCheckbox.addEventListener("change", syncConsentReveal);
+    }
+
+    wireCopy(copyUrlBtn, () => (webhookUrlEl ? webhookUrlEl.textContent : ""));
+    wireCopy(copySecretBtn, () => (secretKeyEl ? secretKeyEl.textContent : ""));
+    wireCopy(copyJsonBtn, () => (sampleJsonEl ? sampleJsonEl.textContent : ""));
+
+    syncConsentReveal();
+    setPreset("M-Pesa");
+  }
 })();
 

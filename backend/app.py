@@ -1,9 +1,11 @@
 """Main Flask server, page routes, receipt scanning API, analytics, and CSV export."""
 
 import csv
+import hashlib
 import io
 import json
 import os
+import re
 import sys
 import threading
 import time
@@ -24,7 +26,12 @@ if PROJECT_ROOT not in sys.path:
 from backend.auth import auth_bp, login_manager  # noqa: E402
 from backend.database import get_db_connection, init_db  # noqa: E402
 from backend.ocr_engine import OCRError, extract_text_from_image  # noqa: E402
-from backend.parser import compute_file_hash, parse_receipt  # noqa: E402
+from backend.parser import (  # noqa: E402
+    categorize_receipt,
+    compute_file_hash,
+    extract_date,
+    parse_receipt,
+)
 
 FRONTEND_DIR = os.path.join(PROJECT_ROOT, "frontend")
 STATIC_DIR = os.path.join(FRONTEND_DIR, "static")
@@ -60,6 +67,122 @@ OFFLINE_FALLBACK_RATES = {
 }
 
 ZERO_DECIMAL_CURRENCIES = {"TZS", "UGX"}
+
+SECRET_KEY = "my_receiptlens_key"
+WEBHOOK_SECRET_KEY = os.environ.get("MOBILE_MONEY_WEBHOOK_SECRET", SECRET_KEY)
+MOBILE_MONEY_WEBHOOK_SECRET = WEBHOOK_SECRET_KEY
+MOBILE_MONEY_PROVIDERS = ("M-Pesa", "Tigo Pesa", "Airtel Money", "AzamPesa")
+
+
+def _detect_mm_provider(sms_text, provider_hint=""):
+    """Normalize or detect mobile money provider name from SMS text or hint."""
+    combined = f"{provider_hint or ''} {sms_text or ''}".lower()
+    if re.search(r"\bazam\s*pesa\b|\bazam\b", combined):
+        return "AzamPesa"
+    if re.search(r"\btigo\s*pesa\b|\bmixx\b|\btigo\b", combined):
+        return "Tigo Pesa"
+    if re.search(r"\bairtel\s*money\b|\bairtel\b", combined):
+        return "Airtel Money"
+    if re.search(r"\bm-?pesa\b|\bvodacom\b", combined):
+        return "M-Pesa"
+    hint = (provider_hint or "").strip()
+    return hint if hint else "M-Pesa"
+
+
+def parse_mobile_money_sms(sms_text, provider_hint=""):
+    """Extract amount (TZS), merchant/payee, reference_id, provider, date, and category from SMS."""
+    text = (sms_text or "").strip()
+    provider = _detect_mm_provider(text, provider_hint)
+
+    # Strip balance/fee trailing segments so Salio/New balance is never read as transaction amount
+    primary_segment = re.split(
+        r"\b(?:new\s+(?:m-?pesa\s+)?balance|balance\s+is|salio(?:\s+jipya)?|"
+        r"transaction\s+fee|fee\s+was|charges|makato)\b",
+        text,
+        maxsplit=1,
+        flags=re.IGNORECASE,
+    )[0]
+
+    amount_tzs = 0.0
+    amt_patterns = [
+        r"(?:paid|sent|transferred|lipa|umelipa|umetoa|imetumwa|malipo)\s+(?:t\.?shs?|tzs)?\.?\s*([0-9]{1,3}(?:,[0-9]{3})*(?:\.[0-9]{1,2})?|[0-9]+(?:\.[0-9]{1,2})?)(?:\s*(?:/=|/-))?",
+        r"\b(?:t\.?shs?|tzs)\.?\s*([0-9]{1,3}(?:,[0-9]{3})*(?:\.[0-9]{1,2})?|[0-9]+(?:\.[0-9]{1,2})?)(?:\s*(?:/=|/-))?",
+        r"\b([0-9]{1,3}(?:,[0-9]{3})+(?:\.[0-9]{1,2})?|[0-9]+(?:\.[0-9]{1,2})?)\s*(?:/=|/-)",
+    ]
+    for pattern in amt_patterns:
+        match = re.search(pattern, primary_segment, re.IGNORECASE)
+        if match:
+            try:
+                amount_tzs = round(float(match.group(1).replace(",", "")), 2)
+                if amount_tzs > 0:
+                    break
+            except ValueError:
+                pass
+
+    # Extract Merchant / Payee after "paid to", "sent to", "Paid <amount> to", "lipa kwa", or "kwa"
+    merchant = ""
+    payee_match = re.search(
+        r"(?:\b(?:paid\s+to|sent\s+to|transferred\s+to|lipa\s+kwa|umelipa\s+kwa|to\s+merchant|kwa)|"
+        r"\b(?:paid|sent|transferred)\s+(?:t\.?shs?|tzs)?\.?\s*[0-9,]+(?:\.[0-9]{1,2})?(?:\s*(?:/=|/-))?\s+to)\s+"
+        r"(?:lipa\s+namba\s+[0-9]+\s*[-:]?\s*)?"
+        r"([A-Za-z0-9&'.,\-/\s]{2,60}?)"
+        r"(?=\s*(?:\bon\s+\d|\bat\s+\d|\bref\b|\btxn\b|\bkumbukumbu\b|\btarehe\b|\bnew\s+balance\b|\bsalio\b|\bfee\b|\bmakato\b|\.\s|\.$|$))",
+        text,
+        re.IGNORECASE,
+    )
+    if payee_match:
+        merchant = re.sub(r"\s+", " ", payee_match.group(1)).strip(" .,-:/")
+
+    # Strip leading till/phone digits if a business name follows (e.g. "5543210 - Java House" -> "Java House")
+    if merchant:
+        till_split = re.match(r"^(?:\+?\d[\d\s\-]{4,14})\s*[-–:]\s*(.+)$", merchant)
+        if till_split and any(ch.isalpha() for ch in till_split.group(1)):
+            merchant = till_split.group(1).strip()
+
+    if not merchant:
+        merchant = f"{provider} Payment"
+
+    # Extract Transaction Reference ID (explicit Ref/Txn ID labels take priority over leading code)
+    reference_id = ""
+    ref_patterns = [
+        r"\b(?:ref(?:erence)?(?:\s*(?:no|id|#))?|txn(?:\s*id)?|receipt\s*(?:no|#)|kumbukumbu|trans(?:action)?\s*id)\s*[:#\-]?\s*([A-Z0-9\-]{5,24})\b",
+        r"^\s*([A-Z0-9]{6,14})\s+(?:confirmed|imethibitishwa)\b",
+        r"\bconfirmed\.?\s*(?:ref\s*[:#\-]?\s*)?([A-Z0-9]{6,16})\b",
+    ]
+    skip_ref_words = {
+        "CONFIRMED",
+        "IMETHIBITISHWA",
+        "PAID",
+        "SENT",
+        "TZS",
+        "TSH",
+        "AZAMPESA",
+        "MPESA",
+        "TIGOPESA",
+        "AIRTEL",
+        "VODACOM",
+    }
+    for pattern in ref_patterns:
+        ref_match = re.search(pattern, text, re.IGNORECASE)
+        if ref_match:
+            candidate = ref_match.group(1).strip(" .,-:")
+            if candidate.upper() not in skip_ref_words:
+                reference_id = candidate.upper()
+                break
+
+    receipt_date = extract_date(text)
+    category = categorize_receipt(merchant, text)
+    if category not in VALID_CATEGORIES:
+        category = "Other"
+
+    return {
+        "provider": provider,
+        "amount": amount_tzs,
+        "merchant": merchant,
+        "reference_id": reference_id,
+        "receipt_date": receipt_date,
+        "category": category,
+    }
 
 _exchange_cache_lock = threading.Lock()
 _exchange_cache = {
@@ -309,7 +432,8 @@ def create_app():
             all_rows = conn.execute(
                 """
                 SELECT id, vendor, receipt_date, category, tax, total,
-                       file_hash, image_filename, raw_text, notes, created_at
+                       file_hash, image_filename, raw_text, notes,
+                       source, provider, reference_id, created_at
                 FROM receipts
                 WHERE user_id = ?
                 ORDER BY receipt_date DESC, id DESC
@@ -336,6 +460,16 @@ def create_app():
         all_time_total = round(sum(float(r["total"] or 0.0) for r in all_receipts), 2)
         total_tax = round(sum(float(r["tax"] or 0.0) for r in all_receipts), 2)
 
+        current_month_daily_spend = {}
+        for r in monthly_receipts:
+            date_str = (r.get("receipt_date") or "").strip()
+            parts = date_str.split("-")
+            if len(parts) == 3 and parts[2].isdigit():
+                day_key = str(int(parts[2]))
+                current_month_daily_spend[day_key] = round(
+                    current_month_daily_spend.get(day_key, 0.0) + float(r["total"] or 0.0), 2
+                )
+
         category_totals = {}
         for r in all_receipts:
             cat = r.get("category") or "Other"
@@ -356,6 +490,8 @@ def create_app():
                 if search in (r["vendor"] or "").lower()
                 or search in (r["category"] or "").lower()
                 or search in (r["notes"] or "").lower()
+                or search in (r.get("provider") or "").lower()
+                or search in (r.get("reference_id") or "").lower()
             ]
 
         stats = {
@@ -366,6 +502,7 @@ def create_app():
             "receipt_count": len(all_receipts),
             "total_tax": total_tax,
             "category_breakdown": sorted_breakdown,
+            "current_month_daily_spend": current_month_daily_spend,
         }
 
         return jsonify({"success": True, "receipts": filtered, "stats": stats})
@@ -399,6 +536,9 @@ def create_app():
         image_filename = os.path.basename((payload.get("image_filename") or "").strip())
         raw_text = payload.get("raw_text") or ""
         notes = (payload.get("notes") or "").strip()
+        source = (payload.get("source") or "Receipt Scan").strip()
+        provider = (payload.get("provider") or "").strip()
+        reference_id = (payload.get("reference_id") or "").strip()
 
         conn = get_db_connection()
         try:
@@ -406,9 +546,10 @@ def create_app():
                 """
                 INSERT INTO receipts (
                     user_id, vendor, receipt_date, category, tax, total,
-                    file_hash, image_filename, raw_text, notes
+                    file_hash, image_filename, raw_text, notes,
+                    source, provider, reference_id
                 )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     current_user.id,
@@ -421,6 +562,9 @@ def create_app():
                     image_filename,
                     raw_text,
                     notes,
+                    source,
+                    provider,
+                    reference_id,
                 ),
             )
             conn.commit()
@@ -428,7 +572,8 @@ def create_app():
             row = conn.execute(
                 """
                 SELECT id, vendor, receipt_date, category, tax, total,
-                       file_hash, image_filename, raw_text, notes, created_at
+                       file_hash, image_filename, raw_text, notes,
+                       source, provider, reference_id, created_at
                 FROM receipts
                 WHERE id = ? AND user_id = ?
                 """,
@@ -489,7 +634,8 @@ def create_app():
             updated = conn.execute(
                 """
                 SELECT id, vendor, receipt_date, category, tax, total,
-                       file_hash, image_filename, raw_text, notes, created_at
+                       file_hash, image_filename, raw_text, notes,
+                       source, provider, reference_id, created_at
                 FROM receipts
                 WHERE id = ? AND user_id = ?
                 """,
@@ -499,6 +645,205 @@ def create_app():
             conn.close()
 
         return jsonify({"success": True, "receipt": dict(updated)})
+
+    @app.route("/api/webhooks/status", methods=["GET"])
+    @login_required
+    def mobile_money_webhook_status():
+        base_url = request.url_root.rstrip("/")
+        webhook_url = f"{base_url}/api/webhooks/mobile-money"
+        sample_payload = {
+            "provider": "M-Pesa",
+            "secret_key": MOBILE_MONEY_WEBHOOK_SECRET,
+            "sms_text": "BL98X72K Confirmed. You have paid Tsh 15,000.00 to Java House Coffee on 11/12/2026 at 1:15 PM. New balance is Tsh 120,000.00.",
+        }
+        instructions = [
+            "Install MacroDroid or Tasker on your Android phone and create a trigger for incoming SMS from M-Pesa, Mixx/Tigo Pesa, Airtel Money, or AzamPesa.",
+            f"Add an HTTP POST action targeting {webhook_url} with Content-Type: application/json.",
+            "Map the SMS body to \"sms_text\" along with your \"secret_key\" (and optional \"provider\"). ReceiptLens automatically extracts amount, merchant, and reference ID.",
+        ]
+        return jsonify(
+            {
+                "success": True,
+                "webhook_url": webhook_url,
+                "secret_key": MOBILE_MONEY_WEBHOOK_SECRET,
+                "providers": list(MOBILE_MONEY_PROVIDERS),
+                "sample_payload": sample_payload,
+                "instructions": instructions,
+            }
+        )
+
+    @app.route("/api/webhooks/mobile-money", methods=["POST"])
+    def mobile_money_webhook():
+        payload = request.get_json(silent=True) or {}
+        auth_header = (request.headers.get("Authorization") or "").strip()
+        bearer_secret = (
+            auth_header[7:].strip()
+            if auth_header.lower().startswith("bearer ")
+            else ""
+        )
+        provided_secret = str(
+            payload.get("secret_key")
+            or request.headers.get("X-Webhook-Secret")
+            or request.headers.get("X-Secret-Key")
+            or bearer_secret
+            or ""
+        ).strip()
+
+        if (provided_secret and provided_secret != WEBHOOK_SECRET_KEY) or (
+            not current_user.is_authenticated
+            and provided_secret != WEBHOOK_SECRET_KEY
+        ):
+            return (
+                jsonify(
+                    {
+                        "success": False,
+                        "error": "Unauthorized webhook request. Provide a valid secret_key.",
+                    }
+                ),
+                401,
+            )
+
+        sms_text = (payload.get("sms_text") or "").strip()
+        provider_hint = (payload.get("provider") or "").strip()
+
+        parsed = (
+            parse_mobile_money_sms(sms_text, provider_hint=provider_hint)
+            if sms_text
+            else {
+                "provider": _detect_mm_provider("", provider_hint),
+                "amount": 0.0,
+                "merchant": "",
+                "reference_id": "",
+                "receipt_date": datetime.now().strftime("%Y-%m-%d"),
+                "category": "Other",
+            }
+        )
+
+        # Allow explicit structured overrides when sent directly or alongside sms_text
+        if payload.get("amount") is not None:
+            try:
+                parsed["amount"] = round(float(payload.get("amount")), 2)
+            except (TypeError, ValueError):
+                return jsonify({"success": False, "error": "Invalid amount value."}), 400
+
+        if payload.get("merchant"):
+            parsed["merchant"] = str(payload.get("merchant")).strip()
+        if payload.get("reference_id"):
+            parsed["reference_id"] = str(payload.get("reference_id")).strip().upper()
+        if payload.get("provider"):
+            parsed["provider"] = _detect_mm_provider(sms_text, str(payload.get("provider")))
+        if payload.get("category") and payload.get("category") in VALID_CATEGORIES:
+            parsed["category"] = payload.get("category")
+        if payload.get("receipt_date"):
+            parsed["receipt_date"] = str(payload.get("receipt_date")).strip()
+
+        if parsed["amount"] <= 0:
+            return (
+                jsonify(
+                    {
+                        "success": False,
+                        "error": "Could not detect a valid TZS payment amount from the mobile money payload.",
+                    }
+                ),
+                400,
+            )
+        if not parsed["merchant"]:
+            return (
+                jsonify({"success": False, "error": "Merchant or payee name is required."}),
+                400,
+            )
+
+        if not parsed["reference_id"]:
+            digest = hashlib.sha256(
+                f"{parsed['provider']}|{parsed['merchant']}|{parsed['amount']}|{parsed['receipt_date']}|{sms_text}".encode(
+                    "utf-8"
+                )
+            ).hexdigest()[:10].upper()
+            parsed["reference_id"] = f"MM-{digest}"
+
+        conn = get_db_connection()
+        try:
+            if current_user.is_authenticated:
+                target_user_id = current_user.id
+            else:
+                user_email = (payload.get("user_email") or "").strip().lower()
+                user_row = None
+                if user_email:
+                    user_row = conn.execute(
+                        "SELECT id FROM users WHERE email = ?", (user_email,)
+                    ).fetchone()
+                if user_row is None:
+                    user_row = conn.execute(
+                        "SELECT id FROM users ORDER BY is_demo DESC, id ASC LIMIT 1"
+                    ).fetchone()
+                if user_row is None:
+                    return jsonify({"success": False, "error": "No target user account found."}), 404
+                target_user_id = user_row["id"]
+
+            duplicate = conn.execute(
+                """
+                SELECT id, vendor, receipt_date, category, tax, total, provider, reference_id
+                FROM receipts
+                WHERE user_id = ? AND reference_id = ?
+                LIMIT 1
+                """,
+                (target_user_id, parsed["reference_id"]),
+            ).fetchone()
+            if duplicate is not None:
+                return (
+                    jsonify(
+                        {
+                            "success": False,
+                            "is_duplicate": True,
+                            "error": f"Duplicate transaction ignored: Ref {parsed['reference_id']} is already logged.",
+                            "existing_receipt": dict(duplicate),
+                        }
+                    ),
+                    409,
+                )
+
+            notes = (payload.get("notes") or "").strip() or (
+                f"{parsed['provider']} Ref: {parsed['reference_id']}"
+            )
+            cursor = conn.execute(
+                """
+                INSERT INTO receipts (
+                    user_id, vendor, receipt_date, category, tax, total,
+                    file_hash, image_filename, raw_text, notes,
+                    source, provider, reference_id
+                )
+                VALUES (?, ?, ?, ?, 0.0, ?, '', '', ?, ?, 'Mobile Money', ?, ?)
+                """,
+                (
+                    target_user_id,
+                    parsed["merchant"],
+                    parsed["receipt_date"],
+                    parsed["category"],
+                    parsed["amount"],
+                    sms_text,
+                    notes,
+                    parsed["provider"],
+                    parsed["reference_id"],
+                ),
+            )
+            conn.commit()
+            new_id = cursor.lastrowid
+            created = conn.execute(
+                """
+                SELECT id, vendor, receipt_date, category, tax, total,
+                       file_hash, image_filename, raw_text, notes,
+                       source, provider, reference_id, created_at
+                FROM receipts
+                WHERE id = ?
+                """,
+                (new_id,),
+            ).fetchone()
+        finally:
+            conn.close()
+
+        receipt = dict(created)
+        receipt["image_url"] = ""
+        return jsonify({"success": True, "receipt": receipt, "parsed": parsed}), 201
 
     @app.route("/api/receipts/<int:receipt_id>", methods=["DELETE"])
     @login_required
