@@ -54,7 +54,7 @@ def init_db():
 
             CREATE TABLE IF NOT EXISTS receipts (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
-                user_id INTEGER NOT NULL,
+                user_id TEXT NOT NULL DEFAULT 'demo',
                 vendor TEXT NOT NULL,
                 receipt_date TEXT NOT NULL,
                 category TEXT NOT NULL,
@@ -67,21 +67,19 @@ def init_db():
                 source TEXT NOT NULL DEFAULT 'Receipt Scan',
                 provider TEXT DEFAULT '',
                 reference_id TEXT DEFAULT '',
-                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             );
-
-            CREATE INDEX IF NOT EXISTS idx_receipts_user_date
-                ON receipts (user_id, receipt_date);
-            CREATE INDEX IF NOT EXISTS idx_receipts_user_hash
-                ON receipts (user_id, file_hash);
             """
         )
-        # Safe schema migration for existing SQLite databases created before Mobile Money sync
-        existing_cols = {
-            row["name"]
-            for row in conn.execute("PRAGMA table_info(receipts)").fetchall()
-        }
+        # Safe schema migration for existing SQLite databases created before Mobile Money sync / user_id isolation
+        receipt_info = conn.execute("PRAGMA table_info(receipts)").fetchall()
+        existing_cols = {row["name"]: (row["type"] or "").upper() for row in receipt_info}
+
+        if "user_id" not in existing_cols:
+            conn.execute(
+                "ALTER TABLE receipts ADD COLUMN user_id TEXT NOT NULL DEFAULT 'demo'"
+            )
+            existing_cols["user_id"] = "TEXT"
         if "source" not in existing_cols:
             conn.execute(
                 "ALTER TABLE receipts ADD COLUMN source TEXT NOT NULL DEFAULT 'Receipt Scan'"
@@ -91,6 +89,71 @@ def init_db():
         if "reference_id" not in existing_cols:
             conn.execute("ALTER TABLE receipts ADD COLUMN reference_id TEXT DEFAULT ''")
 
+        # Migrate legacy INTEGER user_id (+ FK constraint) to TEXT so 'demo' and str(users.id) both work cleanly
+        if existing_cols.get("user_id") != "TEXT":
+            demo_row = conn.execute(
+                "SELECT id FROM users WHERE is_demo = 1 OR email = 'demo@receiptlens.app' LIMIT 1"
+            ).fetchone()
+            demo_int_id = demo_row["id"] if demo_row is not None else -1
+
+            conn.commit()
+            conn.execute("PRAGMA foreign_keys = OFF")
+            try:
+                conn.executescript(
+                    """
+                    CREATE TABLE receipts_migrated (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        user_id TEXT NOT NULL DEFAULT 'demo',
+                        vendor TEXT NOT NULL,
+                        receipt_date TEXT NOT NULL,
+                        category TEXT NOT NULL,
+                        tax REAL NOT NULL DEFAULT 0.0,
+                        total REAL NOT NULL DEFAULT 0.0,
+                        file_hash TEXT DEFAULT '',
+                        image_filename TEXT DEFAULT '',
+                        raw_text TEXT DEFAULT '',
+                        notes TEXT DEFAULT '',
+                        source TEXT NOT NULL DEFAULT 'Receipt Scan',
+                        provider TEXT DEFAULT '',
+                        reference_id TEXT DEFAULT '',
+                        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                    );
+                    """
+                )
+                conn.execute(
+                    """
+                    INSERT INTO receipts_migrated (
+                        id, user_id, vendor, receipt_date, category, tax, total,
+                        file_hash, image_filename, raw_text, notes,
+                        source, provider, reference_id, created_at
+                    )
+                    SELECT
+                        id,
+                        CASE
+                            WHEN user_id IS NULL OR user_id = '' THEN 'demo'
+                            WHEN CAST(user_id AS TEXT) = ? THEN 'demo'
+                            ELSE CAST(user_id AS TEXT)
+                        END,
+                        vendor, receipt_date, category, tax, total,
+                        file_hash, image_filename, raw_text, notes,
+                        source, provider, reference_id, created_at
+                    FROM receipts
+                    """,
+                    (str(demo_int_id),),
+                )
+                conn.execute("DROP TABLE receipts")
+                conn.execute("ALTER TABLE receipts_migrated RENAME TO receipts")
+                conn.commit()
+            finally:
+                conn.execute("PRAGMA foreign_keys = ON")
+
+        conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_receipts_user_date ON receipts (user_id, receipt_date)"
+        )
+        if "file_hash" in existing_cols:
+            conn.execute(
+                "CREATE INDEX IF NOT EXISTS idx_receipts_user_hash ON receipts (user_id, file_hash)"
+            )
         conn.execute(
             "CREATE INDEX IF NOT EXISTS idx_receipts_user_ref ON receipts (user_id, reference_id)"
         )
@@ -196,16 +259,17 @@ def _build_demo_receipts():
     return samples
 
 
-def seed_demo_receipts_for_user(user_id, conn=None):
-    """Populate pre-seeded sample receipts if the given user currently has none."""
+def seed_demo_receipts_for_user(owner_id, conn=None):
+    """Populate pre-seeded sample receipts if the given owner_id currently has none."""
     own_conn = conn is None
     if own_conn:
         conn = get_db_connection()
 
+    owner_key = str(owner_id)
     try:
         existing_count = conn.execute(
             "SELECT COUNT(*) FROM receipts WHERE user_id = ?",
-            (user_id,),
+            (owner_key,),
         ).fetchone()[0]
         if existing_count > 0:
             return False
@@ -219,7 +283,7 @@ def seed_demo_receipts_for_user(user_id, conn=None):
             )
             VALUES (?, ?, ?, ?, ?, ?, ?, '', ?, ?)
             """,
-            [(user_id, *item) for item in samples],
+            [(owner_key, *item) for item in samples],
         )
         conn.commit()
         return True
@@ -229,7 +293,7 @@ def seed_demo_receipts_for_user(user_id, conn=None):
 
 
 def seed_demo_data(conn=None):
-    """Ensure the pre-seeded demo user exists and has sample receipts."""
+    """Ensure the pre-seeded demo user exists and has sample receipts under user_id='demo'."""
     own_conn = conn is None
     if own_conn:
         conn = get_db_connection()
@@ -259,7 +323,7 @@ def seed_demo_data(conn=None):
             )
             conn.commit()
 
-        seed_demo_receipts_for_user(demo_user_id, conn=conn)
+        seed_demo_receipts_for_user("demo", conn=conn)
         return demo_user_id
     finally:
         if own_conn:

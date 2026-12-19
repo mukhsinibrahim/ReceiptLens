@@ -8,8 +8,64 @@
   const THEME_KEY = "receiptlens_theme";
   const LANG_KEY = "receiptlens_lang";
   const CURRENCY_KEY = "receiptlens_currency";
-  const BUDGET_KEY = "receiptlens_monthly_budget_tzs";
+  const LEGACY_BUDGET_KEY = "receiptlens_monthly_budget_tzs";
+  const ACTIVE_USER_SESSION_KEY = "receiptlens_active_user_id";
   const DEFAULT_BUDGET_TZS = 300000;
+
+  let activeUserId = (document.body && document.body.dataset && document.body.dataset.userId) || "";
+
+  function getBudgetStorageKey(userId = activeUserId) {
+    const safeId = String(userId || "").trim() || "demo";
+    return `budget_${safeId}`;
+  }
+
+  function loadBudgetForUser(userId = activeUserId) {
+    const saved = Number(localStorage.getItem(getBudgetStorageKey(userId)));
+    if (Number.isFinite(saved) && saved >= 0 && localStorage.getItem(getBudgetStorageKey(userId)) !== null) {
+      return saved;
+    }
+    return DEFAULT_BUDGET_TZS;
+  }
+
+  function resetDashboardState(clearUserBudget = false) {
+    currentReceipts = [];
+    lastStats = null;
+    editingReceiptId = null;
+    lastDuplicateReceipt = null;
+
+    if (chartInstance) {
+      chartInstance.destroy();
+      chartInstance = null;
+    }
+    if (budgetChartInstance) {
+      budgetChartInstance.destroy();
+      budgetChartInstance = null;
+    }
+
+    localStorage.removeItem(LEGACY_BUDGET_KEY);
+    if (clearUserBudget && activeUserId) {
+      localStorage.removeItem(getBudgetStorageKey(activeUserId));
+    }
+
+    const zeroIds = ["stat-monthly-spend", "stat-all-time", "stat-total-tax", "stat-top-share", "burn-spent-so-far", "burn-daily-avg", "burn-projected-end"];
+    zeroIds.forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = formatMoney(0);
+    });
+    const countEl = document.getElementById("stat-receipt-count");
+    if (countEl) countEl.textContent = "0";
+    const subCountEl = document.getElementById("stat-monthly-sub-count");
+    if (subCountEl) subCountEl.textContent = "—";
+    const topCatEl = document.getElementById("stat-top-category");
+    if (topCatEl) topCatEl.textContent = "—";
+    const legendEl = document.getElementById("category-legend");
+    if (legendEl) legendEl.innerHTML = "";
+    const tbody = document.getElementById("receipts-tbody");
+    if (tbody) tbody.innerHTML = "";
+
+    monthlyBudgetTZS = loadBudgetForUser(activeUserId);
+    syncBudgetInputDisplay();
+  }
 
   const CURRENCIES = {
     TZS: { code: "TZS", symbol: "TSh", prefix: "TSh ", decimals: 0 },
@@ -377,10 +433,7 @@
   let currentTheme = localStorage.getItem(THEME_KEY) || "light";
   let currentCurrency = localStorage.getItem(CURRENCY_KEY) || "TZS";
   if (!CURRENCIES[currentCurrency]) currentCurrency = "TZS";
-  let monthlyBudgetTZS = Number(localStorage.getItem(BUDGET_KEY));
-  if (!Number.isFinite(monthlyBudgetTZS) || monthlyBudgetTZS < 0) {
-    monthlyBudgetTZS = DEFAULT_BUDGET_TZS;
-  }
+  let monthlyBudgetTZS = loadBudgetForUser(activeUserId);
   let chartInstance = null;
   let budgetChartInstance = null;
   let lastStats = null;
@@ -2220,7 +2273,7 @@
         const entered = parseFloat(budgetInput.value);
         if (!Number.isFinite(entered) || entered < 0) return;
         monthlyBudgetTZS = convertToTZS(entered, currentCurrency);
-        localStorage.setItem(BUDGET_KEY, String(Math.round(monthlyBudgetTZS * 100) / 100));
+        localStorage.setItem(getBudgetStorageKey(activeUserId), String(Math.round(monthlyBudgetTZS * 100) / 100));
         renderBudgetBurnChart();
       });
     }
@@ -2279,6 +2332,18 @@
      Bootstrap
      ======================================================================== */
   document.addEventListener("DOMContentLoaded", () => {
+    activeUserId = (document.body && document.body.dataset && document.body.dataset.userId) || "";
+    const previousUserId = sessionStorage.getItem(ACTIVE_USER_SESSION_KEY) || "";
+    localStorage.removeItem(LEGACY_BUDGET_KEY);
+    if (activeUserId) {
+      if (previousUserId && previousUserId !== activeUserId) {
+        resetDashboardState(false);
+      } else {
+        monthlyBudgetTZS = loadBudgetForUser(activeUserId);
+      }
+      sessionStorage.setItem(ACTIVE_USER_SESSION_KEY, activeUserId);
+    }
+
     initSplashScreen();
     registerServiceWorker();
     applyLanguage(currentLang);
@@ -2349,6 +2414,13 @@
         }
       });
     }
+
+    document.querySelectorAll('a[href="/logout"]').forEach((logoutLink) => {
+      logoutLink.addEventListener("click", () => {
+        resetDashboardState(activeUserId === "demo");
+        sessionStorage.removeItem(ACTIVE_USER_SESSION_KEY);
+      });
+    });
 
     initPasswordToggles();
     initAuthPages();

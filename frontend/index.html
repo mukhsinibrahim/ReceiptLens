@@ -16,7 +16,7 @@
     })();
   </script>
 </head>
-<body data-user-verified="{{ 'true' if user.is_verified or user.is_demo else 'false' }}" data-user-email="{{ user.email }}">
+<body data-user-id="{{ 'demo' if user.is_demo else user.id }}" data-user-verified="{{ 'true' if user.is_verified or user.is_demo else 'false' }}" data-user-email="{{ user.email }}">
   <!-- Animated 1.2s Startup Splash Screen -->
   <div id="splash-screen" class="splash-screen" aria-hidden="true">
     <div class="splash-logo-wrap">
@@ -615,7 +615,7 @@
           <ol id="mm-setup-steps" class="mm-steps-list">
             <li>Install MacroDroid or Tasker on your Android phone and trigger on incoming SMS from M-Pesa, Mixx/Tigo Pesa, Airtel Money, or AzamPesa.</li>
             <li>Add an HTTP POST action to the webhook URL above with <code>Content-Type: application/json</code>.</li>
-            <li>Send the SMS text in <code>"sms_text"</code> with your <code>"secret_key"</code>—ReceiptLens logs it automatically and skips duplicate reference IDs.</li>
+            <li>Include the SMS text in <code>"sms_text"</code>, your <code>"secret_key"</code>, and your registered <code>"user_email"</code>—ReceiptLens routes it straight to your private account and skips duplicate reference IDs.</li>
           </ol>
         </div>
       </div>

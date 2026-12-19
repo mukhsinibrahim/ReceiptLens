@@ -22,6 +22,15 @@ class User(UserMixin):
         self.is_verified = bool(is_verified)
 
 
+def get_owner_user_id(user):
+    """Return the stable string owner key stored in receipts.user_id and session['user_id']."""
+    if user is None:
+        return None
+    if getattr(user, "is_demo", False):
+        return "demo"
+    return str(user.id)
+
+
 @login_manager.user_loader
 def load_user(user_id):
     """Reload a User instance from the user ID stored in the Flask session."""
@@ -118,8 +127,9 @@ def login():
         row["is_demo"],
         row["is_verified"],
     )
+    owner_id = get_owner_user_id(user)
     login_user(user, remember=True)
-    session["user_id"] = user.id
+    session["user_id"] = owner_id
     session["user_email"] = user.email
     session["is_verified"] = user.is_verified
 
@@ -130,6 +140,7 @@ def login():
                 "redirect": url_for("dashboard"),
                 "user": {
                     "id": user.id,
+                    "owner_id": owner_id,
                     "name": user.name,
                     "email": user.email,
                     "is_demo": user.is_demo,
@@ -190,8 +201,9 @@ def signup():
         conn.close()
 
     user = User(new_user_id, name, email, is_demo=False, is_verified=False)
+    owner_id = get_owner_user_id(user)
     login_user(user, remember=True)
-    session["user_id"] = user.id
+    session["user_id"] = owner_id
     session["user_email"] = user.email
     session["is_verified"] = False
 
@@ -202,6 +214,7 @@ def signup():
                 "redirect": url_for("dashboard"),
                 "user": {
                     "id": user.id,
+                    "owner_id": owner_id,
                     "name": user.name,
                     "email": user.email,
                     "is_demo": False,
@@ -216,7 +229,7 @@ def signup():
 def demo_login():
     """1-click login into the pre-seeded demo account with sample receipts."""
     demo_user_id = seed_demo_data()
-    seed_demo_receipts_for_user(demo_user_id)
+    seed_demo_receipts_for_user("demo")
 
     conn = get_db_connection()
     try:
@@ -238,7 +251,7 @@ def demo_login():
         row["is_verified"],
     )
     login_user(demo_user, remember=True)
-    session["user_id"] = demo_user.id
+    session["user_id"] = "demo"
     session["user_email"] = demo_user.email
     session["is_verified"] = True
 
@@ -249,6 +262,7 @@ def demo_login():
                 "redirect": url_for("dashboard"),
                 "user": {
                     "id": demo_user.id,
+                    "owner_id": "demo",
                     "name": demo_user.name,
                     "email": demo_user.email,
                     "is_demo": True,
@@ -262,10 +276,8 @@ def demo_login():
 @auth_bp.route("/logout", methods=["GET", "POST"])
 def logout():
     """Log out the current user and return to the login screen."""
+    session.clear()
     logout_user()
-    session.pop("user_id", None)
-    session.pop("user_email", None)
-    session.pop("is_verified", None)
     if _wants_json_response():
         return jsonify({"success": True, "redirect": url_for("auth.login")})
     return redirect(url_for("auth.login"))
@@ -280,6 +292,7 @@ def get_current_user():
             "success": True,
             "user": {
                 "id": current_user.id,
+                "owner_id": get_owner_user_id(current_user),
                 "name": current_user.name,
                 "email": current_user.email,
                 "is_demo": current_user.is_demo,

@@ -1,4 +1,4 @@
-const CACHE_NAME = "receiptlens-v15";
+const CACHE_NAME = "receiptlens-v16";
 const STATIC_ASSETS = [
   "/static/style.css",
   "/static/script.js",

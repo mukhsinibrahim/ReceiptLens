@@ -56,7 +56,7 @@ def _load_env_file(dotenv_path):
 
 _load_env_file(os.path.join(PROJECT_ROOT, ".env"))
 
-from backend.auth import User, auth_bp, login_manager  # noqa: E402
+from backend.auth import User, auth_bp, get_owner_user_id, login_manager  # noqa: E402
 from backend.database import get_db_connection, init_db  # noqa: E402
 from backend.ocr_engine import OCRError, extract_text_from_image  # noqa: E402
 from backend.parser import (  # noqa: E402
@@ -102,9 +102,34 @@ OFFLINE_FALLBACK_RATES = {
 ZERO_DECIMAL_CURRENCIES = {"TZS", "UGX"}
 
 SECRET_KEY = "my_receiptlens_key"
-WEBHOOK_SECRET_KEY = os.environ.get("MOBILE_MONEY_WEBHOOK_SECRET", SECRET_KEY)
+WEBHOOK_SECRET_KEY = (
+    os.getenv("WEBHOOK_SECRET_KEY")
+    or os.getenv("MOBILE_MONEY_WEBHOOK_SECRET")
+    or SECRET_KEY
+)
 MOBILE_MONEY_WEBHOOK_SECRET = WEBHOOK_SECRET_KEY
 MOBILE_MONEY_PROVIDERS = ("M-Pesa", "Tigo Pesa", "Airtel Money", "AzamPesa")
+
+
+def _get_webhook_secret_key():
+    """Return active webhook secret from env (.env), defaulting to 'my_receiptlens_key'."""
+    return (
+        os.getenv("WEBHOOK_SECRET_KEY")
+        or os.getenv("MOBILE_MONEY_WEBHOOK_SECRET")
+        or SECRET_KEY
+    ).strip()
+
+
+def _get_active_session_user_id():
+    """Return the authenticated user's isolated owner key ('demo' or str(users.id)), or None."""
+    if current_user.is_authenticated:
+        owner_id = get_owner_user_id(current_user)
+        session["user_id"] = owner_id
+        return owner_id
+    raw_sid = session.get("user_id")
+    if raw_sid is not None and str(raw_sid).strip():
+        return str(raw_sid).strip()
+    return None
 
 OTP_EXPIRY_MINUTES = 5
 OTP_MAX_ATTEMPTS = 5
@@ -852,7 +877,8 @@ def create_app():
             is_verified=True,
         )
         login_user(user_obj, remember=True)
-        session["user_id"] = user_obj.id
+        owner_id = get_owner_user_id(user_obj)
+        session["user_id"] = owner_id
         session["user_email"] = user_obj.email
         session["is_verified"] = True
 
@@ -864,6 +890,7 @@ def create_app():
                 "message": "Password updated successfully.",
                 "user": {
                     "id": user_obj.id,
+                    "owner_id": owner_id,
                     "name": user_obj.name,
                     "email": user_obj.email,
                     "is_demo": user_obj.is_demo,
@@ -934,7 +961,8 @@ def create_app():
             is_verified=True,
         )
         login_user(user_obj, remember=True)
-        session["user_id"] = user_obj.id
+        owner_id = get_owner_user_id(user_obj)
+        session["user_id"] = owner_id
         session["user_email"] = user_obj.email
         session["is_verified"] = True
 
@@ -945,6 +973,7 @@ def create_app():
                 "redirect": url_for("dashboard"),
                 "user": {
                     "id": user_obj.id,
+                    "owner_id": owner_id,
                     "name": user_obj.name,
                     "email": user_obj.email,
                     "is_demo": user_obj.is_demo,
@@ -1257,7 +1286,8 @@ def create_app():
             is_verified=True,
         )
         login_user(user, remember=True)
-        session["user_id"] = user.id
+        owner_id = get_owner_user_id(user)
+        session["user_id"] = owner_id
         session["user_email"] = user.email
         session["is_verified"] = True
 
@@ -1268,6 +1298,7 @@ def create_app():
                 "redirect": url_for("dashboard"),
                 "user": {
                     "id": user.id,
+                    "owner_id": owner_id,
                     "name": user.name,
                     "email": user.email,
                     "is_demo": user.is_demo,
@@ -1294,6 +1325,10 @@ def create_app():
     @app.route("/api/scan", methods=["POST"])
     @login_required
     def scan_receipt():
+        active_user_id = _get_active_session_user_id()
+        if not active_user_id:
+            return jsonify({"success": False, "error": "Unauthorized."}), 401
+
         if "file" not in request.files:
             return jsonify({"success": False, "error": "No image file provided."}), 400
 
@@ -1318,7 +1353,7 @@ def create_app():
 
         file_hash = compute_file_hash(file_bytes)
         safe_original = secure_filename(uploaded.filename) or "receipt.png"
-        saved_filename = f"u{current_user.id}_{uuid.uuid4().hex[:10]}_{safe_original}"
+        saved_filename = f"u{active_user_id}_{uuid.uuid4().hex[:10]}_{safe_original}"
         saved_path = os.path.join(app.config["UPLOAD_FOLDER"], saved_filename)
 
         with open(saved_path, "wb") as out_f:
@@ -1330,7 +1365,7 @@ def create_app():
             parsed = parse_receipt(
                 raw_text,
                 file_hash=file_hash,
-                user_id=current_user.id,
+                user_id=active_user_id,
                 filename=safe_original,
             )
             safe_lines = [
@@ -1362,6 +1397,10 @@ def create_app():
     @app.route("/api/receipts", methods=["GET"])
     @login_required
     def list_receipts():
+        active_user_id = _get_active_session_user_id()
+        if not active_user_id:
+            return jsonify({"success": False, "error": "Unauthorized."}), 401
+
         search = (request.args.get("search") or "").strip().lower()
         category_filter = (request.args.get("category") or "").strip()
 
@@ -1376,7 +1415,7 @@ def create_app():
                 WHERE user_id = ?
                 ORDER BY receipt_date DESC, id DESC
                 """,
-                (current_user.id,),
+                (active_user_id,),
             ).fetchall()
         finally:
             conn.close()
@@ -1448,6 +1487,10 @@ def create_app():
     @app.route("/api/receipts", methods=["POST"])
     @login_required
     def create_receipt():
+        active_user_id = _get_active_session_user_id()
+        if not active_user_id:
+            return jsonify({"success": False, "error": "Unauthorized."}), 401
+
         payload = request.get_json(silent=True) or {}
         vendor = (payload.get("vendor") or "").strip()
         receipt_date = (payload.get("receipt_date") or datetime.now().strftime("%Y-%m-%d")).strip()
@@ -1490,7 +1533,7 @@ def create_app():
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
-                    current_user.id,
+                    active_user_id,
                     vendor,
                     receipt_date,
                     category,
@@ -1515,7 +1558,7 @@ def create_app():
                 FROM receipts
                 WHERE id = ? AND user_id = ?
                 """,
-                (new_id, current_user.id),
+                (new_id, active_user_id),
             ).fetchone()
         finally:
             conn.close()
@@ -1529,6 +1572,10 @@ def create_app():
     @app.route("/api/receipts/<int:receipt_id>", methods=["PUT"])
     @login_required
     def update_receipt(receipt_id):
+        active_user_id = _get_active_session_user_id()
+        if not active_user_id:
+            return jsonify({"success": False, "error": "Unauthorized."}), 401
+
         payload = request.get_json(silent=True) or {}
         vendor = (payload.get("vendor") or "").strip()
         receipt_date = (payload.get("receipt_date") or "").strip()
@@ -1555,7 +1602,7 @@ def create_app():
         try:
             existing = conn.execute(
                 "SELECT id FROM receipts WHERE id = ? AND user_id = ?",
-                (receipt_id, current_user.id),
+                (receipt_id, active_user_id),
             ).fetchone()
             if existing is None:
                 return jsonify({"success": False, "error": "Receipt not found."}), 404
@@ -1566,7 +1613,7 @@ def create_app():
                 SET vendor = ?, receipt_date = ?, category = ?, tax = ?, total = ?, notes = ?
                 WHERE id = ? AND user_id = ?
                 """,
-                (vendor, receipt_date, category, tax, total, notes, receipt_id, current_user.id),
+                (vendor, receipt_date, category, tax, total, notes, receipt_id, active_user_id),
             )
             conn.commit()
             updated = conn.execute(
@@ -1577,7 +1624,7 @@ def create_app():
                 FROM receipts
                 WHERE id = ? AND user_id = ?
                 """,
-                (receipt_id, current_user.id),
+                (receipt_id, active_user_id),
             ).fetchone()
         finally:
             conn.close()
@@ -1587,23 +1634,26 @@ def create_app():
     @app.route("/api/webhooks/status", methods=["GET"])
     @login_required
     def mobile_money_webhook_status():
+        secret_key = _get_webhook_secret_key()
         base_url = request.url_root.rstrip("/")
         webhook_url = f"{base_url}/api/webhooks/mobile-money"
         sample_payload = {
             "provider": "M-Pesa",
-            "secret_key": MOBILE_MONEY_WEBHOOK_SECRET,
+            "secret_key": secret_key,
+            "user_email": current_user.email,
             "sms_text": "BL98X72K Confirmed. You have paid Tsh 15,000.00 to Java House Coffee on 11/12/2026 at 1:15 PM. New balance is Tsh 120,000.00.",
         }
         instructions = [
             "Install MacroDroid or Tasker on your Android phone and create a trigger for incoming SMS from M-Pesa, Mixx/Tigo Pesa, Airtel Money, or AzamPesa.",
             f"Add an HTTP POST action targeting {webhook_url} with Content-Type: application/json.",
-            "Map the SMS body to \"sms_text\" along with your \"secret_key\" (and optional \"provider\"). ReceiptLens automatically extracts amount, merchant, and reference ID.",
+            "Include \"sms_text\", \"secret_key\", and your registered \"user_email\" so incoming SMS receipts route straight to your private account.",
         ]
         return jsonify(
             {
                 "success": True,
                 "webhook_url": webhook_url,
-                "secret_key": MOBILE_MONEY_WEBHOOK_SECRET,
+                "secret_key": secret_key,
+                "user_email": current_user.email,
                 "providers": list(MOBILE_MONEY_PROVIDERS),
                 "sample_payload": sample_payload,
                 "instructions": instructions,
@@ -1613,6 +1663,9 @@ def create_app():
     @app.route("/api/webhooks/mobile-money", methods=["POST"])
     def mobile_money_webhook():
         payload = request.get_json(silent=True) or {}
+        active_user_id = _get_active_session_user_id()
+        expected_secret = _get_webhook_secret_key()
+
         auth_header = (request.headers.get("Authorization") or "").strip()
         bearer_secret = (
             auth_header[7:].strip()
@@ -1627,9 +1680,11 @@ def create_app():
             or ""
         ).strip()
 
-        if (provided_secret and provided_secret != WEBHOOK_SECRET_KEY) or (
-            not current_user.is_authenticated
-            and provided_secret != WEBHOOK_SECRET_KEY
+        secret_matches = bool(provided_secret) and secrets.compare_digest(
+            provided_secret, expected_secret
+        )
+        if (provided_secret and not secret_matches) or (
+            not active_user_id and not secret_matches
         ):
             return (
                 jsonify(
@@ -1701,22 +1756,26 @@ def create_app():
 
         conn = get_db_connection()
         try:
-            if current_user.is_authenticated:
-                target_user_id = current_user.id
+            user_email = (payload.get("user_email") or "").strip().lower()
+            if user_email:
+                user_row = conn.execute(
+                    "SELECT id, is_demo FROM users WHERE email = ?", (user_email,)
+                ).fetchone()
+                if user_row is None:
+                    return (
+                        jsonify(
+                            {
+                                "success": False,
+                                "error": f"No registered user found for {user_email}.",
+                            }
+                        ),
+                        404,
+                    )
+                target_user_id = "demo" if user_row["is_demo"] else str(user_row["id"])
+            elif active_user_id:
+                target_user_id = active_user_id
             else:
-                user_email = (payload.get("user_email") or "").strip().lower()
-                user_row = None
-                if user_email:
-                    user_row = conn.execute(
-                        "SELECT id FROM users WHERE email = ?", (user_email,)
-                    ).fetchone()
-                if user_row is None:
-                    user_row = conn.execute(
-                        "SELECT id FROM users ORDER BY is_demo DESC, id ASC LIMIT 1"
-                    ).fetchone()
-                if user_row is None:
-                    return jsonify({"success": False, "error": "No target user account found."}), 404
-                target_user_id = user_row["id"]
+                target_user_id = "demo"
 
             duplicate = conn.execute(
                 """
@@ -1786,11 +1845,15 @@ def create_app():
     @app.route("/api/receipts/<int:receipt_id>", methods=["DELETE"])
     @login_required
     def delete_receipt(receipt_id):
+        active_user_id = _get_active_session_user_id()
+        if not active_user_id:
+            return jsonify({"success": False, "error": "Unauthorized."}), 401
+
         conn = get_db_connection()
         try:
             cursor = conn.execute(
                 "DELETE FROM receipts WHERE id = ? AND user_id = ?",
-                (receipt_id, current_user.id),
+                (receipt_id, active_user_id),
             )
             conn.commit()
             if cursor.rowcount == 0:
@@ -1803,6 +1866,10 @@ def create_app():
     @app.route("/api/export/csv", methods=["GET"])
     @login_required
     def export_csv():
+        active_user_id = _get_active_session_user_id()
+        if not active_user_id:
+            return jsonify({"success": False, "error": "Unauthorized."}), 401
+
         rates_data = get_exchange_rates()
         active_rates = rates_data["rates"]
         currency = (request.args.get("currency") or "TZS").strip().upper()
@@ -1819,7 +1886,7 @@ def create_app():
                 WHERE user_id = ?
                 ORDER BY receipt_date DESC, id DESC
                 """,
-                (current_user.id,),
+                (active_user_id,),
             ).fetchall()
         finally:
             conn.close()
