@@ -16,7 +16,6 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from email.message import EmailMessage
 
-from dotenv import load_dotenv
 from flask import Flask, Response, abort, jsonify, render_template, request, send_from_directory, session, url_for
 from flask_login import current_user, login_required, login_user
 from werkzeug.security import check_password_hash, generate_password_hash
@@ -28,8 +27,34 @@ PROJECT_ROOT = os.path.dirname(BACKEND_DIR)
 if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
-load_dotenv(os.path.join(PROJECT_ROOT, ".env"))
-load_dotenv()
+def _load_env_file(dotenv_path):
+    """Load environment variables from .env via python-dotenv with a stdlib fallback."""
+    try:
+        from dotenv import load_dotenv  # type: ignore[import-not-found]
+
+        load_dotenv(dotenv_path)
+        load_dotenv()
+        return
+    except ImportError:
+        pass
+
+    if not os.path.isfile(dotenv_path):
+        return
+    with open(dotenv_path, "r", encoding="utf-8") as env_file:
+        for raw_line in env_file:
+            line = raw_line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            key, value = line.split("=", 1)
+            key = key.strip()
+            value = value.strip()
+            if len(value) >= 2 and value[0] == value[-1] and value[0] in ("'", '"'):
+                value = value[1:-1]
+            if key:
+                os.environ.setdefault(key, value)
+
+
+_load_env_file(os.path.join(PROJECT_ROOT, ".env"))
 
 from backend.auth import User, auth_bp, login_manager  # noqa: E402
 from backend.database import get_db_connection, init_db  # noqa: E402
@@ -138,33 +163,45 @@ def generate_otp_code():
     return str(secrets.randbelow(900000) + 100000)
 
 
-def send_otp_email(recipient_email, code):
+def _is_smtp_configured():
+    """Return True when real (non-placeholder) Gmail SMTP credentials are available."""
+    smtp_email = (os.getenv("SMTP_EMAIL") or "").strip().lower()
+    smtp_password = (os.getenv("SMTP_APP_PASSWORD") or "").strip().replace(" ", "").lower()
+    if smtp_email in {"", "your_email@gmail.com"}:
+        return False
+    if smtp_password in {"", "your_16_char_app_password"}:
+        return False
+    return True
+
+
+def send_otp_email(recipient_email, code, purpose="verify"):
     """Send a 6-digit OTP via Gmail SMTP, or print to Flask console in offline dev mode."""
     smtp_email = (os.getenv("SMTP_EMAIL") or "").strip()
     smtp_password = (os.getenv("SMTP_APP_PASSWORD") or "").strip().replace(" ", "")
+    is_reset = purpose == "reset"
 
-    placeholder_emails = {"", "your_email@gmail.com"}
-    placeholder_passwords = {"", "your_16_char_app_password"}
-
-    if smtp_email.lower() in placeholder_emails:
-        print(f"[DEV OTP] Code: {code}", flush=True)
-        print(f"[DEV OTP] Recipient: {recipient_email} | Code: {code}", flush=True)
-        return {"dev_mode": True}
-
-    if smtp_password.lower() in placeholder_passwords:
-        print(f"[DEV OTP] Code: {code}", flush=True)
-        print(f"[DEV OTP] Recipient: {recipient_email} | Code: {code}", flush=True)
+    if not _is_smtp_configured():
+        prefix = "[DEV RESET OTP]" if is_reset else "[DEV OTP]"
+        print(f"{prefix} Code: {code}", flush=True)
+        print(f"{prefix} Recipient: {recipient_email} | Code: {code}", flush=True)
         return {"dev_mode": True}
 
     smtp_host = (os.getenv("SMTP_HOST") or "smtp.gmail.com").strip()
     smtp_port = int(os.getenv("SMTP_PORT", "465"))
 
+    if is_reset:
+        subject = "Reset Your ReceiptLens Password"
+        lead_text = "Use the 6-digit reset code below to set a new password for your account:"
+    else:
+        subject = "Your ReceiptLens Verification Code"
+        lead_text = "Use the 6-digit verification code below to finish signing in:"
+
     msg = EmailMessage()
-    msg["Subject"] = "Your ReceiptLens Verification Code"
+    msg["Subject"] = subject
     msg["From"] = smtp_email
     msg["To"] = recipient_email
     msg.set_content(
-        f"Your ReceiptLens verification code is: {code}\n\n"
+        f"{lead_text}\n\n{code}\n\n"
         f"This code expires in {OTP_EXPIRY_MINUTES} minutes. "
         f"If you did not request this code, you can safely ignore this email."
     )
@@ -176,7 +213,7 @@ def send_otp_email(recipient_email, code):
     <div style="max-width:460px; margin:0 auto; background:#ffffff; border:1px solid #e2e8f0; border-radius:14px; padding:28px;">
       <h2 style="margin:0 0 8px; color:#059669;">ReceiptLens</h2>
       <p style="margin:0 0 18px; color:#475569; font-size:15px;">
-        Use the 6-digit verification code below to finish signing in:
+        {lead_text}
       </p>
       <div style="font-size:32px; font-weight:800; letter-spacing:8px; text-align:center; padding:16px 12px; background:#ecfdf5; border:1px solid #a7f3d0; border-radius:10px; color:#065f46;">
         {code}
@@ -586,6 +623,254 @@ def create_app():
         password = payload.get("password") or ""
         name = (payload.get("name") or "").strip()
         return _handle_register_flow(email, password, name)
+
+    @app.route("/api/auth/forgot-password", methods=["POST"])
+    def forgot_password():
+        """Issue a 6-digit reset OTP without revealing whether an email is registered."""
+        payload = request.get_json(silent=True) or {}
+        email = (payload.get("email") or "").strip().lower()
+
+        if not email or not EMAIL_REGEX.match(email):
+            return (
+                jsonify({"success": False, "error": "Please enter a valid email address."}),
+                400,
+            )
+
+        generic_message = "If an account exists for that email, a 6-digit reset code has been sent"
+        conn = get_db_connection()
+        target_exists = False
+        code = None
+        try:
+            user_row = conn.execute(
+                "SELECT id, email, is_demo FROM users WHERE email = ?",
+                (email,),
+            ).fetchone()
+            if user_row is not None and not user_row["is_demo"]:
+                target_exists = True
+                code = generate_otp_code()
+                expires_at = (
+                    datetime.now(timezone.utc) + timedelta(minutes=OTP_EXPIRY_MINUTES)
+                ).isoformat()
+                conn.execute("DELETE FROM email_otps WHERE email = ?", (email,))
+                conn.execute(
+                    """
+                    INSERT INTO email_otps (email, code, expires_at, attempts)
+                    VALUES (?, ?, ?, 0)
+                    """,
+                    (email, code, expires_at),
+                )
+                conn.commit()
+        finally:
+            conn.close()
+
+        dev_mode = not _is_smtp_configured()
+        if target_exists and code:
+            try:
+                delivery = send_otp_email(email, code, purpose="reset")
+                dev_mode = bool(delivery.get("dev_mode"))
+            except (RuntimeError, smtplib.SMTPException, OSError) as exc:
+                return (
+                    jsonify(
+                        {
+                            "success": False,
+                            "error": f"Failed to send reset email: {exc}",
+                        }
+                    ),
+                    502,
+                )
+
+        return jsonify(
+            {
+                "success": True,
+                "dev_mode": dev_mode,
+                "email": email,
+                "expires_in_seconds": OTP_EXPIRY_MINUTES * 60,
+                "resend_cooldown_seconds": OTP_RESEND_COOLDOWN_SECONDS,
+                "message": generic_message,
+            }
+        )
+
+    @app.route("/api/auth/reset-password", methods=["POST"])
+    def reset_password():
+        """Verify 6-digit reset OTP, update password hash, mark user verified, and log them in."""
+        payload = request.get_json(silent=True) or {}
+        email = (payload.get("email") or "").strip().lower()
+        code = re.sub(r"\D", "", str(payload.get("code") or ""))
+        new_password = payload.get("new_password") or ""
+
+        if not email or not EMAIL_REGEX.match(email):
+            return (
+                jsonify({"success": False, "error": "Please enter a valid email address."}),
+                400,
+            )
+        if len(code) != 6:
+            return (
+                jsonify(
+                    {
+                        "success": False,
+                        "error": "Please enter the full 6-digit reset code.",
+                    }
+                ),
+                400,
+            )
+        if len(new_password) < 6:
+            return (
+                jsonify(
+                    {
+                        "success": False,
+                        "error": "New password must be at least 6 characters long.",
+                    }
+                ),
+                400,
+            )
+
+        conn = get_db_connection()
+        try:
+            otp_row = conn.execute(
+                """
+                SELECT id, email, code, expires_at, attempts
+                FROM email_otps
+                WHERE email = ?
+                ORDER BY id DESC
+                LIMIT 1
+                """,
+                (email,),
+            ).fetchone()
+
+            if otp_row is None:
+                return (
+                    jsonify(
+                        {
+                            "success": False,
+                            "error": "Invalid or expired reset code. Please request a new code.",
+                        }
+                    ),
+                    400,
+                )
+
+            raw_expires = otp_row["expires_at"]
+            try:
+                expires_dt = datetime.fromisoformat(raw_expires)
+                if expires_dt.tzinfo is None:
+                    expires_dt = expires_dt.replace(tzinfo=timezone.utc)
+            except (TypeError, ValueError):
+                expires_dt = datetime.min.replace(tzinfo=timezone.utc)
+
+            if datetime.now(timezone.utc) > expires_dt:
+                conn.execute("DELETE FROM email_otps WHERE email = ?", (email,))
+                conn.commit()
+                return (
+                    jsonify(
+                        {
+                            "success": False,
+                            "expired": True,
+                            "error": "Reset code has expired. Please request a new code.",
+                        }
+                    ),
+                    400,
+                )
+
+            if int(otp_row["attempts"] or 0) >= OTP_MAX_ATTEMPTS:
+                conn.execute("DELETE FROM email_otps WHERE email = ?", (email,))
+                conn.commit()
+                return (
+                    jsonify(
+                        {
+                            "success": False,
+                            "locked": True,
+                            "attempts_remaining": 0,
+                            "error": f"Too many failed attempts (max {OTP_MAX_ATTEMPTS}). Please request a new code.",
+                        }
+                    ),
+                    429,
+                )
+
+            if not secrets.compare_digest(str(otp_row["code"]), code):
+                new_attempts = int(otp_row["attempts"] or 0) + 1
+                if new_attempts >= OTP_MAX_ATTEMPTS:
+                    conn.execute("DELETE FROM email_otps WHERE email = ?", (email,))
+                    conn.commit()
+                    return (
+                        jsonify(
+                            {
+                                "success": False,
+                                "locked": True,
+                                "attempts_remaining": 0,
+                                "error": f"Too many failed attempts (max {OTP_MAX_ATTEMPTS}). Please request a new code.",
+                            }
+                        ),
+                        429,
+                    )
+                conn.execute(
+                    "UPDATE email_otps SET attempts = ? WHERE id = ?",
+                    (new_attempts, otp_row["id"]),
+                )
+                conn.commit()
+                remaining = OTP_MAX_ATTEMPTS - new_attempts
+                return (
+                    jsonify(
+                        {
+                            "success": False,
+                            "attempts_remaining": remaining,
+                            "error": f"Invalid reset code. {remaining} attempt{'s' if remaining != 1 else ''} remaining.",
+                        }
+                    ),
+                    400,
+                )
+
+            user_row = conn.execute(
+                "SELECT id, name, email, is_demo FROM users WHERE email = ?",
+                (email,),
+            ).fetchone()
+            if user_row is None:
+                conn.execute("DELETE FROM email_otps WHERE email = ?", (email,))
+                conn.commit()
+                return (
+                    jsonify(
+                        {
+                            "success": False,
+                            "error": "Account not found for this email address.",
+                        }
+                    ),
+                    404,
+                )
+
+            conn.execute(
+                "UPDATE users SET password_hash = ?, is_verified = 1 WHERE id = ?",
+                (generate_password_hash(new_password), user_row["id"]),
+            )
+            conn.execute("DELETE FROM email_otps WHERE email = ?", (email,))
+            conn.commit()
+        finally:
+            conn.close()
+
+        user_obj = User(
+            user_row["id"],
+            user_row["name"],
+            user_row["email"],
+            user_row["is_demo"],
+            is_verified=True,
+        )
+        login_user(user_obj, remember=True)
+        session["user_id"] = user_obj.id
+        session["user_email"] = user_obj.email
+        session["is_verified"] = True
+
+        return jsonify(
+            {
+                "success": True,
+                "status": "authenticated",
+                "redirect": url_for("dashboard"),
+                "message": "Password updated successfully.",
+                "user": {
+                    "id": user_obj.id,
+                    "name": user_obj.name,
+                    "email": user_obj.email,
+                    "is_demo": user_obj.is_demo,
+                    "is_verified": True,
+                },
+            }
+        )
 
     @app.route("/api/auth/login", methods=["POST"])
     def unified_login():

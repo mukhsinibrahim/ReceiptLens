@@ -94,7 +94,12 @@
         </div>
 
         <div class="form-group">
-          <label for="password" data-i18n="password_label">Password</label>
+          <div class="label-row">
+            <label for="password" data-i18n="password_label">Password</label>
+            <button type="button" class="forgot-password-link hidden" data-forgot-password-btn data-i18n="forgot_password_link">
+              Forgot password?
+            </button>
+          </div>
           <div class="password-input-wrap">
             <input
               type="password"
@@ -161,7 +166,89 @@
         </div>
       </form>
 
-      <div class="auth-divider">
+      <!-- Reset Password Step 1: Enter Email -->
+      <form class="auth-form otp-step hidden" data-reset-request-form novalidate>
+        <div class="form-group">
+          <label for="reset-email" data-i18n="email_label">Email Address</label>
+          <input
+            type="email"
+            id="reset-email"
+            class="form-control"
+            data-reset-email
+            data-i18n-placeholder="email_placeholder"
+            placeholder="you@example.com"
+            autocomplete="email"
+            required
+          />
+        </div>
+        <button type="submit" class="btn btn-primary" data-reset-send-btn data-i18n="reset_send_btn">
+          Send Reset Code
+        </button>
+      </form>
+
+      <!-- Reset Password Step 2: 6-Box Code + New Password -->
+      <form class="auth-form otp-step hidden" data-reset-confirm-form novalidate>
+        <p class="otp-target-hint">
+          <span class="otp-received-heading" data-i18n="reset_code_sent_to">Enter the 6-digit reset code sent to</span>
+          <strong data-reset-target-email></strong>
+        </p>
+
+        <div class="otp-dev-banner hidden" data-reset-dev-banner role="status">
+          <strong data-i18n="otp_dev_title">Offline Dev Mode:</strong>
+          <span data-i18n="reset_dev_hint">SMTP is not configured. Check the Flask console for [DEV RESET OTP] Code.</span>
+        </div>
+
+        <div class="otp-boxes" role="group" aria-label="6-digit reset code" data-reset-boxes>
+          <input type="text" class="otp-digit-input" inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="one-time-code" aria-label="Digit 1 of 6" />
+          <input type="text" class="otp-digit-input" inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="Digit 2 of 6" />
+          <input type="text" class="otp-digit-input" inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="Digit 3 of 6" />
+          <input type="text" class="otp-digit-input" inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="Digit 4 of 6" />
+          <input type="text" class="otp-digit-input" inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="Digit 5 of 6" />
+          <input type="text" class="otp-digit-input" inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="Digit 6 of 6" />
+        </div>
+
+        <div class="form-group">
+          <label for="reset-new-password" data-i18n="reset_new_password_label">New Password</label>
+          <div class="password-input-wrap">
+            <input
+              type="password"
+              id="reset-new-password"
+              class="form-control"
+              data-reset-new-password
+              data-i18n-placeholder="signup_password_placeholder"
+              placeholder="At least 6 characters"
+              autocomplete="new-password"
+              minlength="6"
+              required
+            />
+            <button type="button" class="password-toggle-btn" data-password-toggle aria-label="Show password" aria-pressed="false" title="Show password">
+              <svg class="icon-eye-open" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                <circle cx="12" cy="12" r="3"></circle>
+              </svg>
+              <svg class="icon-eye-off hidden" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path>
+                <line x1="1" y1="1" x2="23" y2="23"></line>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <button type="submit" class="btn btn-primary" data-reset-submit-btn data-i18n="reset_submit_btn">
+          Update Password &amp; Log In
+        </button>
+
+        <div class="otp-resend-row">
+          <button type="button" class="otp-link-btn" data-reset-change-btn data-i18n="otp_change_email">
+            Back
+          </button>
+          <button type="button" class="otp-link-btn otp-resend-btn" data-reset-resend-btn disabled>
+            Resend code in 60s
+          </button>
+        </div>
+      </form>
+
+      <div class="auth-divider" data-auth-divider>
         <span data-i18n="or_divider">or</span>
       </div>
 
@@ -172,6 +259,10 @@
       <p class="auth-footer" data-auth-switch-footer>
         <span data-auth-switch-prompt data-i18n="have_account">Already have an account?</span>
         <button type="button" class="auth-switch-btn" data-auth-switch-btn data-i18n="signin_link">Log in</button>
+      </p>
+
+      <p class="auth-footer hidden" data-reset-footer>
+        <button type="button" class="auth-switch-btn" data-reset-back-btn data-i18n="back_to_login_link">Back to Log In</button>
       </p>
     </section>
   </main>

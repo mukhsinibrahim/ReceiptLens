@@ -89,6 +89,16 @@
       otp_modal_title: "Welcome back",
       otp_code_incomplete: "Please enter all 6 digits of your verification code.",
       otp_resent_msg: "A fresh 6-digit code has been sent to your email.",
+      forgot_password_link: "Forgot password?",
+      reset_title: "Reset your password",
+      reset_subtitle_step1: "Enter your email to receive a 6-digit reset code",
+      reset_subtitle_step2: "Enter the code from your email and choose a new password",
+      reset_send_btn: "Send Reset Code",
+      reset_code_sent_to: "Enter the 6-digit reset code sent to",
+      reset_dev_hint: "SMTP is not configured. Check the Flask console for [DEV RESET OTP] Code.",
+      reset_new_password_label: "New Password",
+      reset_submit_btn: "Update Password & Log In",
+      back_to_login_link: "Back to Log In",
       name_label: "Full Name",
       name_placeholder: "Amina Hassan",
       signup_password_placeholder: "At least 6 characters",
@@ -240,6 +250,16 @@
       otp_modal_title: "Karibu tena",
       otp_code_incomplete: "Tafadhali weka tarakimu zote 6 za namba ya uthibitisho.",
       otp_resent_msg: "Namba mpya ya tarakimu 6 imetumwa kwenye barua pepe yako.",
+      forgot_password_link: "Umesahau nenosiri?",
+      reset_title: "Weka upya nenosiri lako",
+      reset_subtitle_step1: "Weka barua pepe yako kupokea namba ya tarakimu 6",
+      reset_subtitle_step2: "Weka namba kutoka barua pepe na chagua nenosiri jipya",
+      reset_send_btn: "Tuma Namba ya Kuweka Upya",
+      reset_code_sent_to: "Weka namba ya tarakimu 6 iliyotumwa kwenda",
+      reset_dev_hint: "SMTP haijasanidiwa. Angalia console ya Flask kwa [DEV RESET OTP] Code.",
+      reset_new_password_label: "Nenosiri Jipya",
+      reset_submit_btn: "Sasisha Nenosiri na Uingie",
+      back_to_login_link: "Rudi Kwenye Kuingia",
       name_label: "Jina Kamili",
       name_placeholder: "Amina Hassan",
       signup_password_placeholder: "Angalau herufi 6",
@@ -647,86 +667,28 @@
   }
 
   /* ========================================================================
-     Auth Pages & Classic Log In / Create Account + Post-Submit 6-Box OTP Widget
+     Reusable 6-Box OTP Digit Input Controller
      ======================================================================== */
-  function initOtpAuthWidget(widgetEl) {
-    if (!widgetEl) return;
-
-    const headingEl = widgetEl.querySelector("[data-auth-heading]");
-    const subtitleEl = widgetEl.querySelector("[data-auth-subtitle]");
-    const loginForm = widgetEl.querySelector("[data-otp-login-form]");
-    const verifyForm = widgetEl.querySelector("[data-otp-verify-form]");
-    const switchFooter = widgetEl.querySelector("[data-auth-switch-footer]");
-    const switchPromptEl = widgetEl.querySelector("[data-auth-switch-prompt]");
-    const switchBtn = widgetEl.querySelector("[data-auth-switch-btn]");
-    const errorBox = widgetEl.querySelector("[data-otp-error]");
-    const successBox = widgetEl.querySelector("[data-otp-success]");
-    const devBanner = widgetEl.querySelector("[data-otp-dev-banner]");
-    const targetEmailEl = widgetEl.querySelector("[data-otp-target-email]");
-    const boxesWrap = widgetEl.querySelector("[data-otp-boxes]");
+  function createOtpBoxesController(boxesWrap, onEnterReady, focusAfterPasteEl) {
     const digitInputs = boxesWrap ? Array.from(boxesWrap.querySelectorAll(".otp-digit-input")) : [];
-    const continueBtn = widgetEl.querySelector("[data-otp-continue-btn]");
-    const verifyBtn = widgetEl.querySelector("[data-otp-verify-btn]");
-    const resendBtn = widgetEl.querySelector("[data-otp-resend-btn]");
-    const changeBtn = widgetEl.querySelector("[data-otp-change-btn]");
-    const emailInput = widgetEl.querySelector("[data-otp-email]");
-    const passwordInput = widgetEl.querySelector("[data-otp-password]");
 
-    let authMode = widgetEl.getAttribute("data-auth-initial-mode") === "register" ? "register" : "login";
-    let pendingEmail = "";
-    let pendingPassword = "";
-    let resendTimerId = null;
-    let resendSecondsLeft = 0;
-
-    function clearMessages() {
-      if (errorBox) {
-        errorBox.textContent = "";
-        errorBox.classList.add("hidden");
-      }
-      if (successBox) {
-        successBox.textContent = "";
-        successBox.classList.add("hidden");
-      }
+    function getValue() {
+      return digitInputs.map((inp) => (inp.value || "").replace(/\D/g, "")).join("");
     }
 
-    function showError(msg) {
-      if (successBox) successBox.classList.add("hidden");
-      if (!errorBox) return;
-      errorBox.textContent = msg;
-      errorBox.classList.remove("hidden");
+    function syncFilledClasses() {
+      digitInputs.forEach((inp) => {
+        inp.classList.toggle("filled", Boolean(inp.value));
+      });
     }
 
-    function showSuccess(msg) {
-      if (!successBox) return;
-      successBox.textContent = msg;
-      successBox.classList.remove("hidden");
-    }
-
-    function applyAuthMode(mode) {
-      authMode = mode === "register" ? "register" : "login";
-      const isRegister = authMode === "register";
-
-      if (headingEl) {
-        headingEl.textContent = isRegister ? t("signup_title") : t("login_title");
-      }
-      if (subtitleEl) {
-        subtitleEl.textContent = isRegister ? t("signup_subtitle") : t("login_subtitle");
-      }
-      if (continueBtn) {
-        continueBtn.textContent = isRegister ? t("auth_continue_btn") : t("login_btn");
-      }
-      if (passwordInput) {
-        passwordInput.setAttribute("autocomplete", isRegister ? "new-password" : "current-password");
-        passwordInput.setAttribute(
-          "placeholder",
-          isRegister ? t("signup_password_placeholder") : t("password_placeholder")
-        );
-      }
-      if (switchPromptEl) {
-        switchPromptEl.textContent = isRegister ? t("have_account") : t("no_account");
-      }
-      if (switchBtn) {
-        switchBtn.textContent = isRegister ? t("signin_link") : t("create_account_link");
+    function clear(focusFirst = true) {
+      digitInputs.forEach((inp) => {
+        inp.value = "";
+        inp.classList.remove("filled");
+      });
+      if (focusFirst && digitInputs[0]) {
+        digitInputs[0].focus();
       }
     }
 
@@ -737,100 +699,6 @@
       boxesWrap.classList.add("otp-shake");
     }
 
-    function getOtpValue() {
-      return digitInputs.map((inp) => (inp.value || "").replace(/\D/g, "")).join("");
-    }
-
-    function syncFilledClasses() {
-      digitInputs.forEach((inp) => {
-        inp.classList.toggle("filled", Boolean(inp.value));
-      });
-    }
-
-    function clearOtpBoxes(focusFirst = true) {
-      digitInputs.forEach((inp) => {
-        inp.value = "";
-        inp.classList.remove("filled");
-      });
-      if (focusFirst && digitInputs[0]) {
-        digitInputs[0].focus();
-      }
-    }
-
-    function stopResendTimer() {
-      if (resendTimerId !== null) {
-        clearInterval(resendTimerId);
-        resendTimerId = null;
-      }
-    }
-
-    function updateResendLabel() {
-      if (!resendBtn) return;
-      if (resendSecondsLeft > 0) {
-        resendBtn.disabled = true;
-        resendBtn.textContent = `${t("otp_resend_in")} ${resendSecondsLeft}s`;
-      } else {
-        resendBtn.disabled = false;
-        resendBtn.textContent = t("otp_resend_btn");
-      }
-    }
-
-    function startResendTimer(seconds = 60) {
-      stopResendTimer();
-      resendSecondsLeft = Math.max(0, Number(seconds) || 60);
-      updateResendLabel();
-      resendTimerId = setInterval(() => {
-        resendSecondsLeft -= 1;
-        if (resendSecondsLeft <= 0) {
-          resendSecondsLeft = 0;
-          stopResendTimer();
-        }
-        updateResendLabel();
-      }, 1000);
-    }
-
-    function showVerifyStep(email, devMode, cooldownSeconds = 60) {
-      pendingEmail = email;
-      if (targetEmailEl) targetEmailEl.textContent = email;
-      if (loginForm) loginForm.classList.add("hidden");
-      if (switchFooter) switchFooter.classList.add("hidden");
-      if (verifyForm) verifyForm.classList.remove("hidden");
-      if (devBanner) devBanner.classList.toggle("hidden", !devMode);
-      clearOtpBoxes(true);
-      startResendTimer(cooldownSeconds);
-    }
-
-    function showAuthFormStep() {
-      stopResendTimer();
-      clearMessages();
-      pendingPassword = "";
-      if (verifyForm) verifyForm.classList.add("hidden");
-      if (devBanner) devBanner.classList.add("hidden");
-      if (loginForm) loginForm.classList.remove("hidden");
-      if (switchFooter) switchFooter.classList.remove("hidden");
-      applyAuthMode(authMode);
-      if (emailInput) emailInput.focus();
-    }
-
-    async function postJson(url, payload, fallbackError) {
-      const response = await fetch(url, {
-        method: "POST",
-        credentials: "same-origin",
-        headers: { "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify(payload || {})
-      });
-      const contentType = response.headers.get("Content-Type") || "";
-      let resData = null;
-      if (contentType.includes("application/json")) {
-        resData = await response.json();
-      } else {
-        const text = await response.text();
-        throw new Error(`HTTP ${response.status}: ${text.slice(0, 120) || fallbackError}`);
-      }
-      return { ok: response.ok, httpStatus: response.status, data: resData };
-    }
-
-    // 6-box individual digit input handlers (auto-advance, backspace, arrows, paste)
     digitInputs.forEach((input, idx) => {
       input.addEventListener("input", (e) => {
         const rawDigits = (e.target.value || "").replace(/\D/g, "");
@@ -882,9 +750,9 @@
         } else if (e.key === "ArrowRight" && idx < digitInputs.length - 1) {
           digitInputs[idx + 1].focus();
           e.preventDefault();
-        } else if (e.key === "Enter" && getOtpValue().length === 6 && verifyForm) {
+        } else if (e.key === "Enter" && getValue().length === 6 && typeof onEnterReady === "function") {
           e.preventDefault();
-          verifyForm.requestSubmit();
+          onEnterReady();
         }
       });
 
@@ -903,11 +771,295 @@
         const focusIdx = start + digits.length;
         if (focusIdx < digitInputs.length) {
           digitInputs[focusIdx].focus();
-        } else if (verifyBtn) {
-          verifyBtn.focus();
+        } else if (focusAfterPasteEl) {
+          focusAfterPasteEl.focus();
         }
       });
     });
+
+    return { getValue, clear, triggerShake };
+  }
+
+  /* ========================================================================
+     Auth Pages & Classic Log In / Create Account / Reset Password + 6-Box OTP
+     ======================================================================== */
+  function initOtpAuthWidget(widgetEl) {
+    if (!widgetEl) return;
+
+    const headingEl = widgetEl.querySelector("[data-auth-heading]");
+    const subtitleEl = widgetEl.querySelector("[data-auth-subtitle]");
+    const loginForm = widgetEl.querySelector("[data-otp-login-form]");
+    const verifyForm = widgetEl.querySelector("[data-otp-verify-form]");
+    const resetRequestForm = widgetEl.querySelector("[data-reset-request-form]");
+    const resetConfirmForm = widgetEl.querySelector("[data-reset-confirm-form]");
+    const dividerEl = widgetEl.querySelector("[data-auth-divider]");
+    const demoBtnEl = widgetEl.querySelector("[data-demo-explorer-btn]");
+    const switchFooter = widgetEl.querySelector("[data-auth-switch-footer]");
+    const switchPromptEl = widgetEl.querySelector("[data-auth-switch-prompt]");
+    const switchBtn = widgetEl.querySelector("[data-auth-switch-btn]");
+    const resetFooter = widgetEl.querySelector("[data-reset-footer]");
+    const resetBackBtn = widgetEl.querySelector("[data-reset-back-btn]");
+    const forgotBtn = widgetEl.querySelector("[data-forgot-password-btn]");
+    const errorBox = widgetEl.querySelector("[data-otp-error]");
+    const successBox = widgetEl.querySelector("[data-otp-success]");
+    const devBanner = widgetEl.querySelector("[data-otp-dev-banner]");
+    const targetEmailEl = widgetEl.querySelector("[data-otp-target-email]");
+    const boxesWrap = widgetEl.querySelector("[data-otp-boxes]");
+    const continueBtn = widgetEl.querySelector("[data-otp-continue-btn]");
+    const verifyBtn = widgetEl.querySelector("[data-otp-verify-btn]");
+    const resendBtn = widgetEl.querySelector("[data-otp-resend-btn]");
+    const changeBtn = widgetEl.querySelector("[data-otp-change-btn]");
+    const emailInput = widgetEl.querySelector("[data-otp-email]");
+    const passwordInput = widgetEl.querySelector("[data-otp-password]");
+
+    // Forgot Password elements
+    const resetEmailInput = widgetEl.querySelector("[data-reset-email]");
+    const resetSendBtn = widgetEl.querySelector("[data-reset-send-btn]");
+    const resetTargetEmailEl = widgetEl.querySelector("[data-reset-target-email]");
+    const resetDevBanner = widgetEl.querySelector("[data-reset-dev-banner]");
+    const resetBoxesWrap = widgetEl.querySelector("[data-reset-boxes]");
+    const resetNewPasswordInput = widgetEl.querySelector("[data-reset-new-password]");
+    const resetSubmitBtn = widgetEl.querySelector("[data-reset-submit-btn]");
+    const resetChangeBtn = widgetEl.querySelector("[data-reset-change-btn]");
+    const resetResendBtn = widgetEl.querySelector("[data-reset-resend-btn]");
+
+    let authMode = widgetEl.getAttribute("data-auth-initial-mode") === "register" ? "register" : "login";
+    let screenState = "auth"; // "auth" | "verify" | "reset_step1" | "reset_step2"
+    let pendingEmail = "";
+    let pendingPassword = "";
+    let resetEmail = "";
+    let resendTimerId = null;
+    let resendSecondsLeft = 0;
+    let resetTimerId = null;
+    let resetSecondsLeft = 0;
+
+    function clearMessages() {
+      if (errorBox) {
+        errorBox.textContent = "";
+        errorBox.classList.add("hidden");
+      }
+      if (successBox) {
+        successBox.textContent = "";
+        successBox.classList.add("hidden");
+      }
+    }
+
+    function showError(msg) {
+      if (successBox) successBox.classList.add("hidden");
+      if (!errorBox) return;
+      errorBox.textContent = msg;
+      errorBox.classList.remove("hidden");
+    }
+
+    function showSuccess(msg) {
+      if (!successBox) return;
+      successBox.textContent = msg;
+      successBox.classList.remove("hidden");
+    }
+
+    function applyAuthMode(mode) {
+      authMode = mode === "register" ? "register" : "login";
+      const isRegister = authMode === "register";
+
+      if (headingEl) {
+        headingEl.textContent = isRegister ? t("signup_title") : t("login_title");
+      }
+      if (subtitleEl) {
+        subtitleEl.textContent = isRegister ? t("signup_subtitle") : t("login_subtitle");
+      }
+      if (continueBtn) {
+        continueBtn.textContent = isRegister ? t("auth_continue_btn") : t("login_btn");
+      }
+      if (forgotBtn) {
+        forgotBtn.classList.toggle("hidden", isRegister);
+      }
+      if (passwordInput) {
+        passwordInput.setAttribute("autocomplete", isRegister ? "new-password" : "current-password");
+        passwordInput.setAttribute(
+          "placeholder",
+          isRegister ? t("signup_password_placeholder") : t("password_placeholder")
+        );
+      }
+      if (switchPromptEl) {
+        switchPromptEl.textContent = isRegister ? t("have_account") : t("no_account");
+      }
+      if (switchBtn) {
+        switchBtn.textContent = isRegister ? t("signin_link") : t("create_account_link");
+      }
+    }
+
+    function stopResendTimer() {
+      if (resendTimerId !== null) {
+        clearInterval(resendTimerId);
+        resendTimerId = null;
+      }
+    }
+
+    function updateResendLabel() {
+      if (!resendBtn) return;
+      if (resendSecondsLeft > 0) {
+        resendBtn.disabled = true;
+        resendBtn.textContent = `${t("otp_resend_in")} ${resendSecondsLeft}s`;
+      } else {
+        resendBtn.disabled = false;
+        resendBtn.textContent = t("otp_resend_btn");
+      }
+    }
+
+    function startResendTimer(seconds = 60) {
+      stopResendTimer();
+      resendSecondsLeft = Math.max(0, Number(seconds) || 60);
+      updateResendLabel();
+      resendTimerId = setInterval(() => {
+        resendSecondsLeft -= 1;
+        if (resendSecondsLeft <= 0) {
+          resendSecondsLeft = 0;
+          stopResendTimer();
+        }
+        updateResendLabel();
+      }, 1000);
+    }
+
+    function stopResetTimer() {
+      if (resetTimerId !== null) {
+        clearInterval(resetTimerId);
+        resetTimerId = null;
+      }
+    }
+
+    function updateResetResendLabel() {
+      if (!resetResendBtn) return;
+      if (resetSecondsLeft > 0) {
+        resetResendBtn.disabled = true;
+        resetResendBtn.textContent = `${t("otp_resend_in")} ${resetSecondsLeft}s`;
+      } else {
+        resetResendBtn.disabled = false;
+        resetResendBtn.textContent = t("otp_resend_btn");
+      }
+    }
+
+    function startResetTimer(seconds = 60) {
+      stopResetTimer();
+      resetSecondsLeft = Math.max(0, Number(seconds) || 60);
+      updateResetResendLabel();
+      resetTimerId = setInterval(() => {
+        resetSecondsLeft -= 1;
+        if (resetSecondsLeft <= 0) {
+          resetSecondsLeft = 0;
+          stopResetTimer();
+        }
+        updateResetResendLabel();
+      }, 1000);
+    }
+
+    const verifyOtpBoxes = createOtpBoxesController(
+      boxesWrap,
+      () => verifyForm && verifyForm.requestSubmit(),
+      verifyBtn
+    );
+    const resetOtpBoxes = createOtpBoxesController(
+      resetBoxesWrap,
+      () => resetConfirmForm && resetConfirmForm.requestSubmit(),
+      resetNewPasswordInput || resetSubmitBtn
+    );
+
+    function showVerifyStep(email, devMode, cooldownSeconds = 60) {
+      screenState = "verify";
+      pendingEmail = email;
+      stopResetTimer();
+      if (targetEmailEl) targetEmailEl.textContent = email;
+      if (loginForm) loginForm.classList.add("hidden");
+      if (resetRequestForm) resetRequestForm.classList.add("hidden");
+      if (resetConfirmForm) resetConfirmForm.classList.add("hidden");
+      if (switchFooter) switchFooter.classList.add("hidden");
+      if (resetFooter) resetFooter.classList.add("hidden");
+      if (dividerEl) dividerEl.classList.remove("hidden");
+      if (demoBtnEl) demoBtnEl.classList.remove("hidden");
+      if (verifyForm) verifyForm.classList.remove("hidden");
+      if (devBanner) devBanner.classList.toggle("hidden", !devMode);
+      verifyOtpBoxes.clear(true);
+      startResendTimer(cooldownSeconds);
+    }
+
+    function showAuthFormStep(targetMode = authMode) {
+      screenState = "auth";
+      stopResendTimer();
+      stopResetTimer();
+      clearMessages();
+      pendingPassword = "";
+      if (verifyForm) verifyForm.classList.add("hidden");
+      if (devBanner) devBanner.classList.add("hidden");
+      if (resetRequestForm) resetRequestForm.classList.add("hidden");
+      if (resetConfirmForm) resetConfirmForm.classList.add("hidden");
+      if (resetDevBanner) resetDevBanner.classList.add("hidden");
+      if (resetFooter) resetFooter.classList.add("hidden");
+      if (loginForm) loginForm.classList.remove("hidden");
+      if (dividerEl) dividerEl.classList.remove("hidden");
+      if (demoBtnEl) demoBtnEl.classList.remove("hidden");
+      if (switchFooter) switchFooter.classList.remove("hidden");
+      applyAuthMode(targetMode);
+      if (emailInput) emailInput.focus();
+    }
+
+    function showResetStep1(prefillEmail = "") {
+      screenState = "reset_step1";
+      stopResendTimer();
+      stopResetTimer();
+      clearMessages();
+      if (headingEl) headingEl.textContent = t("reset_title");
+      if (subtitleEl) subtitleEl.textContent = t("reset_subtitle_step1");
+      if (loginForm) loginForm.classList.add("hidden");
+      if (verifyForm) verifyForm.classList.add("hidden");
+      if (resetConfirmForm) resetConfirmForm.classList.add("hidden");
+      if (dividerEl) dividerEl.classList.add("hidden");
+      if (demoBtnEl) demoBtnEl.classList.add("hidden");
+      if (switchFooter) switchFooter.classList.add("hidden");
+      if (resetRequestForm) resetRequestForm.classList.remove("hidden");
+      if (resetFooter) resetFooter.classList.remove("hidden");
+      if (resetEmailInput) {
+        if (prefillEmail) resetEmailInput.value = prefillEmail;
+        resetEmailInput.focus();
+      }
+    }
+
+    function showResetStep2(email, devMode, cooldownSeconds = 60, statusMessage = "") {
+      screenState = "reset_step2";
+      resetEmail = email;
+      if (headingEl) headingEl.textContent = t("reset_title");
+      if (subtitleEl) subtitleEl.textContent = t("reset_subtitle_step2");
+      if (resetTargetEmailEl) resetTargetEmailEl.textContent = email;
+      if (loginForm) loginForm.classList.add("hidden");
+      if (verifyForm) verifyForm.classList.add("hidden");
+      if (resetRequestForm) resetRequestForm.classList.add("hidden");
+      if (dividerEl) dividerEl.classList.add("hidden");
+      if (demoBtnEl) demoBtnEl.classList.add("hidden");
+      if (switchFooter) switchFooter.classList.add("hidden");
+      if (resetConfirmForm) resetConfirmForm.classList.remove("hidden");
+      if (resetFooter) resetFooter.classList.remove("hidden");
+      if (resetDevBanner) resetDevBanner.classList.toggle("hidden", !devMode);
+      if (resetNewPasswordInput) resetNewPasswordInput.value = "";
+      if (statusMessage) showSuccess(statusMessage);
+      resetOtpBoxes.clear(true);
+      startResetTimer(cooldownSeconds);
+    }
+
+    async function postJson(url, payload, fallbackError) {
+      const response = await fetch(url, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify(payload || {})
+      });
+      const contentType = response.headers.get("Content-Type") || "";
+      let resData = null;
+      if (contentType.includes("application/json")) {
+        resData = await response.json();
+      } else {
+        const text = await response.text();
+        throw new Error(`HTTP ${response.status}: ${text.slice(0, 120) || fallbackError}`);
+      }
+      return { ok: response.ok, httpStatus: response.status, data: resData };
+    }
 
     async function submitAuth(endpoint, payload) {
       const result = await postJson(endpoint, payload, "Authentication failed.");
@@ -930,9 +1082,30 @@
       });
     }
 
+    // Forgot Password? trigger and Back to Log In link
+    if (forgotBtn) {
+      forgotBtn.addEventListener("click", () => {
+        const currentEmail = emailInput ? emailInput.value.trim().toLowerCase() : "";
+        showResetStep1(currentEmail);
+      });
+    }
+
+    if (resetBackBtn) {
+      resetBackBtn.addEventListener("click", () => showAuthFormStep("login"));
+    }
+
     document.addEventListener("receiptlens:langchange", () => {
-      applyAuthMode(authMode);
+      if (screenState === "reset_step1") {
+        if (headingEl) headingEl.textContent = t("reset_title");
+        if (subtitleEl) subtitleEl.textContent = t("reset_subtitle_step1");
+      } else if (screenState === "reset_step2") {
+        if (headingEl) headingEl.textContent = t("reset_title");
+        if (subtitleEl) subtitleEl.textContent = t("reset_subtitle_step2");
+      } else {
+        applyAuthMode(authMode);
+      }
       updateResendLabel();
+      updateResetResendLabel();
     });
 
     // Step 1: Log In or Create Account form submit
@@ -994,10 +1167,10 @@
       verifyForm.addEventListener("submit", async (e) => {
         e.preventDefault();
         clearMessages();
-        const code = getOtpValue();
+        const code = verifyOtpBoxes.getValue();
         if (code.length !== 6) {
           showError(t("otp_code_incomplete"));
-          triggerShake();
+          verifyOtpBoxes.triggerShake();
           return;
         }
 
@@ -1013,9 +1186,9 @@
           const resData = result.data;
           if (!ok || !resData || !resData.success) {
             showError((resData && resData.error) || `Verification failed (HTTP ${httpStatus}).`);
-            triggerShake();
+            verifyOtpBoxes.triggerShake();
             if (resData && (resData.locked || resData.expired)) {
-              clearOtpBoxes(true);
+              verifyOtpBoxes.clear(true);
             }
             return;
           }
@@ -1031,7 +1204,7 @@
     }
 
     if (changeBtn) {
-      changeBtn.addEventListener("click", showAuthFormStep);
+      changeBtn.addEventListener("click", () => showAuthFormStep(authMode));
     }
 
     if (resendBtn) {
@@ -1046,7 +1219,7 @@
             mode: "login"
           });
           if (resData && resData.status === "otp_required") {
-            clearOtpBoxes(true);
+            verifyOtpBoxes.clear(true);
             if (devBanner) devBanner.classList.toggle("hidden", !resData.dev_mode);
             showSuccess(t("otp_resent_msg"));
             startResendTimer(resData.resend_cooldown_seconds || 60);
@@ -1059,6 +1232,111 @@
           const isNetworkFailure = err instanceof TypeError;
           showError(isNetworkFailure ? t("network_auth_error") : err.message || t("network_auth_error"));
           updateResendLabel();
+        }
+      });
+    }
+
+    // Reset Password Step 1: Request 6-digit reset code
+    if (resetRequestForm) {
+      resetRequestForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        clearMessages();
+        const email = resetEmailInput ? resetEmailInput.value.trim().toLowerCase() : "";
+        if (!email) {
+          showError("Please enter a valid email address.");
+          return;
+        }
+
+        if (resetSendBtn) resetSendBtn.disabled = true;
+        try {
+          const resData = await submitAuth("/api/auth/forgot-password", { email });
+          if (resData) {
+            showResetStep2(
+              resData.email || email,
+              Boolean(resData.dev_mode),
+              resData.resend_cooldown_seconds || 60,
+              resData.message || ""
+            );
+          }
+        } catch (err) {
+          const isNetworkFailure = err instanceof TypeError;
+          showError(isNetworkFailure ? t("network_auth_error") : err.message || t("network_auth_error"));
+        } finally {
+          if (resetSendBtn) resetSendBtn.disabled = false;
+        }
+      });
+    }
+
+    // Reset Password Step 2: Verify 6-digit code & update password
+    if (resetConfirmForm) {
+      resetConfirmForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        clearMessages();
+        const code = resetOtpBoxes.getValue();
+        const newPassword = resetNewPasswordInput ? resetNewPasswordInput.value : "";
+
+        if (code.length !== 6) {
+          showError(t("otp_code_incomplete"));
+          resetOtpBoxes.triggerShake();
+          return;
+        }
+        if (newPassword.length < 6) {
+          showError("New password must be at least 6 characters long.");
+          return;
+        }
+
+        if (resetSubmitBtn) resetSubmitBtn.disabled = true;
+        try {
+          const result = await postJson(
+            "/api/auth/reset-password",
+            { email: resetEmail, code, new_password: newPassword },
+            "Password reset failed."
+          );
+          const ok = result.ok;
+          const httpStatus = result.httpStatus;
+          const resData = result.data;
+          if (!ok || !resData || !resData.success) {
+            showError((resData && resData.error) || `Password reset failed (HTTP ${httpStatus}).`);
+            resetOtpBoxes.triggerShake();
+            if (resData && (resData.locked || resData.expired)) {
+              resetOtpBoxes.clear(true);
+            }
+            return;
+          }
+          stopResetTimer();
+          window.location.href = resData.redirect || "/";
+        } catch (err) {
+          const isNetworkFailure = err instanceof TypeError;
+          showError(isNetworkFailure ? t("network_auth_error") : err.message || t("network_auth_error"));
+        } finally {
+          if (resetSubmitBtn) resetSubmitBtn.disabled = false;
+        }
+      });
+    }
+
+    if (resetChangeBtn) {
+      resetChangeBtn.addEventListener("click", () => showResetStep1(resetEmail));
+    }
+
+    if (resetResendBtn) {
+      resetResendBtn.addEventListener("click", async () => {
+        if (!resetEmail || resetSecondsLeft > 0) return;
+        clearMessages();
+        resetResendBtn.disabled = true;
+        try {
+          const resData = await submitAuth("/api/auth/forgot-password", { email: resetEmail });
+          if (resData) {
+            resetOtpBoxes.clear(true);
+            if (resetDevBanner) resetDevBanner.classList.toggle("hidden", !resData.dev_mode);
+            showSuccess(resData.message || t("otp_resent_msg"));
+            startResetTimer(resData.resend_cooldown_seconds || 60);
+          } else {
+            updateResetResendLabel();
+          }
+        } catch (err) {
+          const isNetworkFailure = err instanceof TypeError;
+          showError(isNetworkFailure ? t("network_auth_error") : err.message || t("network_auth_error"));
+          updateResetResendLabel();
         }
       });
     }
