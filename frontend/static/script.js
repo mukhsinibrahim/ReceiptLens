@@ -174,6 +174,8 @@
       dropzone_title: "Drop receipt image here or tap to scan",
       dropzone_hint: "Supports PNG, JPG, WEBP, or mobile camera capture",
       choose_camera_btn: "Scan / Upload Image",
+      scan_camera_btn: "Scan Receipt",
+      upload_image_btn: "Upload Image",
       sample_receipt_btn: "Generate Sample Receipt",
       preview_label: "Receipt Preview",
       raw_ocr_label: "View Extracted OCR Text",
@@ -335,6 +337,8 @@
       dropzone_title: "Dondosha picha ya risiti hapa au gusa kuchanganua",
       dropzone_hint: "Inapokea PNG, JPG, WEBP, au kamera ya simu",
       choose_camera_btn: "Changanua / Pakia Picha",
+      scan_camera_btn: "Piga Picha Risiti",
+      upload_image_btn: "Pakia Picha",
       sample_receipt_btn: "Tengeneza Risiti ya Mfano",
       preview_label: "Hakikisho la Risiti",
       raw_ocr_label: "Onyesha Maandishi ya OCR",
@@ -2120,8 +2124,10 @@
 
   function initDashboard() {
     const dropzone = document.getElementById("dropzone");
-    const fileInput = document.getElementById("receipt-file-input");
-    const chooseBtn = document.getElementById("choose-file-btn");
+    const cameraInput = document.getElementById("cameraInput");
+    const uploadInput = document.getElementById("uploadInput");
+    const scanCameraBtn = document.getElementById("scan-camera-btn");
+    const uploadImageBtn = document.getElementById("upload-image-btn");
     const sampleBtn = document.getElementById("sample-receipt-btn");
     const verifyForm = document.getElementById("verify-form");
     const resetBtn = document.getElementById("reset-form-btn");
@@ -2134,10 +2140,27 @@
 
     document.getElementById("verify-date").value = new Date().toISOString().slice(0, 10);
 
-    if (chooseBtn && fileInput) {
-      chooseBtn.addEventListener("click", (e) => {
+    function handleReceiptFileChange(event) {
+      const target = event.target;
+      if (target && target.files && target.files[0]) {
+        scanReceiptFile(target.files[0]);
+      }
+      if (target) {
+        target.value = "";
+      }
+    }
+
+    if (scanCameraBtn && cameraInput) {
+      scanCameraBtn.addEventListener("click", (e) => {
         e.stopPropagation();
-        fileInput.click();
+        cameraInput.click();
+      });
+    }
+
+    if (uploadImageBtn && uploadInput) {
+      uploadImageBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        uploadInput.click();
       });
     }
 
@@ -2148,8 +2171,10 @@
       });
     }
 
-    if (dropzone && fileInput) {
-      dropzone.addEventListener("click", () => fileInput.click());
+    if (dropzone) {
+      dropzone.addEventListener("click", () => {
+        if (uploadInput) uploadInput.click();
+      });
       dropzone.addEventListener("dragover", (e) => {
         e.preventDefault();
         dropzone.classList.add("drag-over");
@@ -2164,13 +2189,12 @@
       });
     }
 
-    if (fileInput) {
-      fileInput.addEventListener("change", () => {
-        if (fileInput.files && fileInput.files[0]) {
-          scanReceiptFile(fileInput.files[0]);
-          fileInput.value = "";
-        }
-      });
+    if (cameraInput) {
+      cameraInput.addEventListener("change", handleReceiptFileChange);
+    }
+
+    if (uploadInput) {
+      uploadInput.addEventListener("change", handleReceiptFileChange);
     }
 
     if (resetBtn) {
@@ -2331,7 +2355,16 @@
   /* ========================================================================
      Bootstrap
      ======================================================================== */
+  function syncAuthHeaderVisibility() {
+    const isAuthenticated = Boolean(document.body && document.body.dataset.authenticated === "true");
+    document.querySelectorAll("[data-auth-only]").forEach((el) => {
+      el.classList.toggle("hidden", !isAuthenticated);
+    });
+    return isAuthenticated;
+  }
+
   document.addEventListener("DOMContentLoaded", () => {
+    const isAuthenticated = syncAuthHeaderVisibility();
     activeUserId = (document.body && document.body.dataset && document.body.dataset.userId) || "";
     const previousUserId = sessionStorage.getItem(ACTIVE_USER_SESSION_KEY) || "";
     localStorage.removeItem(LEGACY_BUDGET_KEY);
@@ -2374,7 +2407,9 @@
       verifyTotalInput.addEventListener("input", updateConversionPreview);
     }
 
-    fetchLiveExchangeRates();
+    if (isAuthenticated) {
+      fetchLiveExchangeRates();
+    }
 
     const themeBtn = document.getElementById("theme-toggle");
     if (themeBtn) {
