@@ -16,7 +16,7 @@
     })();
   </script>
 </head>
-<body>
+<body data-user-verified="{{ 'true' if user.is_verified or user.is_demo else 'false' }}" data-user-email="{{ user.email }}">
   <!-- Animated 1.2s Startup Splash Screen -->
   <div id="splash-screen" class="splash-screen" aria-hidden="true">
     <div class="splash-logo-wrap">
@@ -126,8 +126,17 @@
             <span>{{ user.email }}</span>
             {% if user.is_demo %}
             <span class="demo-badge" data-i18n="demo_badge">Demo</span>
+            {% elif user.is_verified %}
+            <span class="verified-badge" data-i18n="otp_verified_badge">✓ Verified</span>
             {% endif %}
           </div>
+          <button type="button" id="open-otp-modal-btn" class="user-dropdown-action" role="menuitem">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="5" width="18" height="14" rx="2"></rect>
+              <polyline points="3 7 12 13 21 7"></polyline>
+            </svg>
+            <span data-i18n="otp_menu_btn">Log In / Switch Account</span>
+          </button>
           <a href="/logout" class="user-dropdown-logout" role="menuitem">
             <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
@@ -610,6 +619,108 @@
           </ol>
         </div>
       </div>
+    </div>
+  </div>
+
+  <!-- Classic Log In / Create Account Modal -->
+  <div id="otp-auth-modal" class="mm-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="otp-modal-title">
+    <div class="mm-modal-card otp-modal-card" data-otp-widget="modal" data-auth-initial-mode="login">
+      <div class="mm-modal-header">
+        <div>
+          <h2 id="otp-modal-title" class="card-title" data-auth-heading data-i18n="login_title">Welcome back</h2>
+          <p class="card-subtitle" data-auth-subtitle data-i18n="login_subtitle">
+            Enter your email and password to access your receipts
+          </p>
+        </div>
+        <button type="button" id="close-otp-modal-btn" class="icon-circle-btn" aria-label="Close auth modal">✕</button>
+      </div>
+
+      <div class="alert alert-error hidden" data-otp-error style="margin-bottom: 14px;"></div>
+      <div class="alert alert-success hidden" data-otp-success style="margin-bottom: 14px;"></div>
+
+      <!-- Step 1: Classic Log In / Create Account Form -->
+      <form class="auth-form" data-otp-login-form novalidate>
+        <div class="form-group">
+          <label for="otp-modal-email" data-i18n="email_label">Email Address</label>
+          <input
+            type="email"
+            id="otp-modal-email"
+            class="form-control"
+            data-otp-email
+            value="{{ user.email if not user.is_demo else '' }}"
+            data-i18n-placeholder="email_placeholder"
+            placeholder="you@example.com"
+            autocomplete="email"
+            required
+          />
+        </div>
+
+        <div class="form-group">
+          <label for="otp-modal-password" data-i18n="password_label">Password</label>
+          <input
+            type="password"
+            id="otp-modal-password"
+            class="form-control"
+            data-otp-password
+            data-i18n-placeholder="password_placeholder"
+            placeholder="Enter your password"
+            autocomplete="current-password"
+            required
+          />
+        </div>
+
+        <button type="submit" class="btn btn-primary" data-otp-continue-btn data-i18n="login_btn">
+          Log In
+        </button>
+      </form>
+
+      <!-- Step 2: 6-Box Individual Digit Verification (hidden until after submit) -->
+      <form class="auth-form otp-step hidden" data-otp-verify-form novalidate>
+        <p class="otp-target-hint">
+          <span class="otp-received-heading" data-i18n="otp_received_msg">You received a 6-digit verification code in your email</span>
+          <strong data-otp-target-email></strong>
+        </p>
+
+        <div class="otp-dev-banner hidden" data-otp-dev-banner role="status">
+          <strong data-i18n="otp_dev_title">Offline Dev Mode:</strong>
+          <span data-i18n="otp_dev_hint">SMTP is not configured. Check the Flask console for [DEV OTP] Code.</span>
+        </div>
+
+        <div class="otp-boxes" role="group" aria-label="6-digit verification code" data-otp-boxes>
+          <input type="text" class="otp-digit-input" inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="one-time-code" aria-label="Digit 1 of 6" />
+          <input type="text" class="otp-digit-input" inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="Digit 2 of 6" />
+          <input type="text" class="otp-digit-input" inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="Digit 3 of 6" />
+          <input type="text" class="otp-digit-input" inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="Digit 4 of 6" />
+          <input type="text" class="otp-digit-input" inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="Digit 5 of 6" />
+          <input type="text" class="otp-digit-input" inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="Digit 6 of 6" />
+        </div>
+
+        <button type="submit" class="btn btn-primary" data-otp-verify-btn data-i18n="otp_verify_continue_btn">
+          Verify &amp; Continue
+        </button>
+
+        <div class="otp-resend-row">
+          <button type="button" class="otp-link-btn" data-otp-change-btn data-i18n="otp_change_email">
+            Back
+          </button>
+          <button type="button" class="otp-link-btn otp-resend-btn" data-otp-resend-btn disabled>
+            Resend code in 60s
+          </button>
+        </div>
+      </form>
+
+      <div class="auth-divider">
+        <span data-i18n="or_divider">or</span>
+      </div>
+
+      <button type="button" data-demo-explorer-btn class="btn btn-demo" style="width: 100%;" data-i18n="try_demo_btn">
+        Continue as Demo Explorer
+      </button>
+
+      <p class="auth-footer" data-auth-switch-footer>
+        <span data-auth-switch-prompt data-i18n="no_account">Don't have an account?</span>
+        <button type="button" class="auth-switch-btn" data-auth-switch-btn data-i18n="create_account_link">Create account</button>
+      </p>
     </div>
   </div>
 

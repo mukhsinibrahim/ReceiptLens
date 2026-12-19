@@ -62,24 +62,39 @@
       demo_badge: "Demo",
       logout_btn: "Log Out",
       login_title: "Welcome back",
-      login_subtitle: "Sign in to scan receipts and monitor expenses",
+      login_subtitle: "Enter your email and password to access your receipts",
       email_label: "Email Address",
       email_placeholder: "you@example.com",
       password_label: "Password",
       password_placeholder: "Enter your password",
-      login_btn: "Sign In",
-      or_divider: "or",
-      try_demo_btn: "Try Demo Account",
-      no_account: "New to ReceiptLens?",
-      create_account_link: "Create an account",
+      login_btn: "Log In",
+      auth_continue_btn: "Continue",
       signup_title: "Create your account",
-      signup_subtitle: "Start organizing receipts with OpenCV + OCR",
+      signup_subtitle: "Sign up to start tracking your receipts",
+      no_account: "Don't have an account?",
+      create_account_link: "Create account",
+      have_account: "Already have an account?",
+      signin_link: "Log in",
+      or_divider: "or",
+      try_demo_btn: "Continue as Demo Explorer",
+      otp_received_msg: "You received a 6-digit verification code in your email",
+      otp_dev_title: "Offline Dev Mode:",
+      otp_dev_hint: "SMTP is not configured. Check the Flask console for [DEV OTP] Code.",
+      otp_verify_continue_btn: "Verify & Continue",
+      otp_change_email: "Back",
+      otp_resend_btn: "Resend Code",
+      otp_resend_in: "Resend code in",
+      otp_verified_badge: "✓ Verified",
+      otp_menu_btn: "Log In / Switch Account",
+      otp_modal_title: "Welcome back",
+      otp_code_incomplete: "Please enter all 6 digits of your verification code.",
+      otp_resent_msg: "A fresh 6-digit code has been sent to your email.",
       name_label: "Full Name",
       name_placeholder: "Amina Hassan",
       signup_password_placeholder: "At least 6 characters",
       signup_btn: "Create Account",
       have_account: "Already have an account?",
-      signin_link: "Sign in",
+      signin_link: "Log in",
       stat_monthly_spend: "Monthly Total Spend",
       stat_monthly_sub: "This month",
       stat_receipt_count: "Saved Receipts",
@@ -198,18 +213,33 @@
       demo_badge: "Majaribio",
       logout_btn: "Ondoka",
       login_title: "Karibu tena",
-      login_subtitle: "Ingia ili kuchanganua risiti na kufuatilia matumizi",
+      login_subtitle: "Weka barua pepe na nenosiri ili kuona risiti zako",
       email_label: "Barua Pepe",
       email_placeholder: "jina@mfano.com",
       password_label: "Nenosiri",
       password_placeholder: "Weka nenosiri lako",
       login_btn: "Ingia",
-      or_divider: "au",
-      try_demo_btn: "Jaribu Akaunti ya Majaribio",
-      no_account: "Huna akaunti ya ReceiptLens?",
-      create_account_link: "Fungua akaunti",
+      auth_continue_btn: "Endelea",
       signup_title: "Fungua akaunti yako",
-      signup_subtitle: "Anza kupanga risiti kwa OpenCV + OCR",
+      signup_subtitle: "Jisajili ili kuanza kufuatilia risiti zako",
+      no_account: "Huna akaunti?",
+      create_account_link: "Fungua akaunti",
+      have_account: "Tayari una akaunti?",
+      signin_link: "Ingia",
+      or_divider: "au",
+      try_demo_btn: "Continue as Demo Explorer",
+      otp_received_msg: "Umepokea namba ya uthibitisho ya tarakimu 6 kwenye barua pepe yako",
+      otp_dev_title: "Hali ya Majaribio (Offline):",
+      otp_dev_hint: "SMTP haijasanidiwa. Angalia console ya Flask kwa [DEV OTP] Code.",
+      otp_verify_continue_btn: "Hakiki na Uendelee",
+      otp_change_email: "Rudi",
+      otp_resend_btn: "Tuma Tena",
+      otp_resend_in: "Tuma tena baada ya",
+      otp_verified_badge: "✓ Imethibitishwa",
+      otp_menu_btn: "Ingia / Badilisha Akaunti",
+      otp_modal_title: "Karibu tena",
+      otp_code_incomplete: "Tafadhali weka tarakimu zote 6 za namba ya uthibitisho.",
+      otp_resent_msg: "Namba mpya ya tarakimu 6 imetumwa kwenye barua pepe yako.",
       name_label: "Jina Kamili",
       name_placeholder: "Amina Hassan",
       signup_password_placeholder: "Angalau herufi 6",
@@ -377,6 +407,7 @@
       renderCategoryChart(lastStats.category_breakdown || {});
       renderBudgetBurnChart();
     }
+    document.dispatchEvent(new CustomEvent("receiptlens:langchange"));
   }
 
   function applyLanguage(lang) {
@@ -417,6 +448,7 @@
       renderCategoryChart(lastStats.category_breakdown || {});
       renderBudgetBurnChart();
     }
+    document.dispatchEvent(new CustomEvent("receiptlens:langchange"));
   }
 
   function getCurrencyMeta(code = currentCurrency) {
@@ -615,94 +647,495 @@
   }
 
   /* ========================================================================
-     Auth Pages (Login, Signup, 1-Click Demo Account)
+     Auth Pages & Classic Log In / Create Account + Post-Submit 6-Box OTP Widget
      ======================================================================== */
-  function initAuthPages() {
-    const loginForm = document.getElementById("login-form");
-    const signupForm = document.getElementById("signup-form");
-    const demoBtn = document.getElementById("demo-login-btn");
-    const errorBox = document.getElementById("auth-error");
+  function initOtpAuthWidget(widgetEl) {
+    if (!widgetEl) return;
 
-    function showAuthError(msg) {
+    const headingEl = widgetEl.querySelector("[data-auth-heading]");
+    const subtitleEl = widgetEl.querySelector("[data-auth-subtitle]");
+    const loginForm = widgetEl.querySelector("[data-otp-login-form]");
+    const verifyForm = widgetEl.querySelector("[data-otp-verify-form]");
+    const switchFooter = widgetEl.querySelector("[data-auth-switch-footer]");
+    const switchPromptEl = widgetEl.querySelector("[data-auth-switch-prompt]");
+    const switchBtn = widgetEl.querySelector("[data-auth-switch-btn]");
+    const errorBox = widgetEl.querySelector("[data-otp-error]");
+    const successBox = widgetEl.querySelector("[data-otp-success]");
+    const devBanner = widgetEl.querySelector("[data-otp-dev-banner]");
+    const targetEmailEl = widgetEl.querySelector("[data-otp-target-email]");
+    const boxesWrap = widgetEl.querySelector("[data-otp-boxes]");
+    const digitInputs = boxesWrap ? Array.from(boxesWrap.querySelectorAll(".otp-digit-input")) : [];
+    const continueBtn = widgetEl.querySelector("[data-otp-continue-btn]");
+    const verifyBtn = widgetEl.querySelector("[data-otp-verify-btn]");
+    const resendBtn = widgetEl.querySelector("[data-otp-resend-btn]");
+    const changeBtn = widgetEl.querySelector("[data-otp-change-btn]");
+    const emailInput = widgetEl.querySelector("[data-otp-email]");
+    const passwordInput = widgetEl.querySelector("[data-otp-password]");
+
+    let authMode = widgetEl.getAttribute("data-auth-initial-mode") === "register" ? "register" : "login";
+    let pendingEmail = "";
+    let pendingPassword = "";
+    let resendTimerId = null;
+    let resendSecondsLeft = 0;
+
+    function clearMessages() {
+      if (errorBox) {
+        errorBox.textContent = "";
+        errorBox.classList.add("hidden");
+      }
+      if (successBox) {
+        successBox.textContent = "";
+        successBox.classList.add("hidden");
+      }
+    }
+
+    function showError(msg) {
+      if (successBox) successBox.classList.add("hidden");
       if (!errorBox) return;
       errorBox.textContent = msg;
       errorBox.classList.remove("hidden");
     }
 
-    async function postAuthJson(url, payload, fallbackError, networkErrorMsg) {
-      const res = await fetch(url, {
+    function showSuccess(msg) {
+      if (!successBox) return;
+      successBox.textContent = msg;
+      successBox.classList.remove("hidden");
+    }
+
+    function applyAuthMode(mode) {
+      authMode = mode === "register" ? "register" : "login";
+      const isRegister = authMode === "register";
+
+      if (headingEl) {
+        headingEl.textContent = isRegister ? t("signup_title") : t("login_title");
+      }
+      if (subtitleEl) {
+        subtitleEl.textContent = isRegister ? t("signup_subtitle") : t("login_subtitle");
+      }
+      if (continueBtn) {
+        continueBtn.textContent = isRegister ? t("auth_continue_btn") : t("login_btn");
+      }
+      if (passwordInput) {
+        passwordInput.setAttribute("autocomplete", isRegister ? "new-password" : "current-password");
+        passwordInput.setAttribute(
+          "placeholder",
+          isRegister ? t("signup_password_placeholder") : t("password_placeholder")
+        );
+      }
+      if (switchPromptEl) {
+        switchPromptEl.textContent = isRegister ? t("have_account") : t("no_account");
+      }
+      if (switchBtn) {
+        switchBtn.textContent = isRegister ? t("signin_link") : t("create_account_link");
+      }
+    }
+
+    function triggerShake() {
+      if (!boxesWrap) return;
+      boxesWrap.classList.remove("otp-shake");
+      void boxesWrap.offsetWidth;
+      boxesWrap.classList.add("otp-shake");
+    }
+
+    function getOtpValue() {
+      return digitInputs.map((inp) => (inp.value || "").replace(/\D/g, "")).join("");
+    }
+
+    function syncFilledClasses() {
+      digitInputs.forEach((inp) => {
+        inp.classList.toggle("filled", Boolean(inp.value));
+      });
+    }
+
+    function clearOtpBoxes(focusFirst = true) {
+      digitInputs.forEach((inp) => {
+        inp.value = "";
+        inp.classList.remove("filled");
+      });
+      if (focusFirst && digitInputs[0]) {
+        digitInputs[0].focus();
+      }
+    }
+
+    function stopResendTimer() {
+      if (resendTimerId !== null) {
+        clearInterval(resendTimerId);
+        resendTimerId = null;
+      }
+    }
+
+    function updateResendLabel() {
+      if (!resendBtn) return;
+      if (resendSecondsLeft > 0) {
+        resendBtn.disabled = true;
+        resendBtn.textContent = `${t("otp_resend_in")} ${resendSecondsLeft}s`;
+      } else {
+        resendBtn.disabled = false;
+        resendBtn.textContent = t("otp_resend_btn");
+      }
+    }
+
+    function startResendTimer(seconds = 60) {
+      stopResendTimer();
+      resendSecondsLeft = Math.max(0, Number(seconds) || 60);
+      updateResendLabel();
+      resendTimerId = setInterval(() => {
+        resendSecondsLeft -= 1;
+        if (resendSecondsLeft <= 0) {
+          resendSecondsLeft = 0;
+          stopResendTimer();
+        }
+        updateResendLabel();
+      }, 1000);
+    }
+
+    function showVerifyStep(email, devMode, cooldownSeconds = 60) {
+      pendingEmail = email;
+      if (targetEmailEl) targetEmailEl.textContent = email;
+      if (loginForm) loginForm.classList.add("hidden");
+      if (switchFooter) switchFooter.classList.add("hidden");
+      if (verifyForm) verifyForm.classList.remove("hidden");
+      if (devBanner) devBanner.classList.toggle("hidden", !devMode);
+      clearOtpBoxes(true);
+      startResendTimer(cooldownSeconds);
+    }
+
+    function showAuthFormStep() {
+      stopResendTimer();
+      clearMessages();
+      pendingPassword = "";
+      if (verifyForm) verifyForm.classList.add("hidden");
+      if (devBanner) devBanner.classList.add("hidden");
+      if (loginForm) loginForm.classList.remove("hidden");
+      if (switchFooter) switchFooter.classList.remove("hidden");
+      applyAuthMode(authMode);
+      if (emailInput) emailInput.focus();
+    }
+
+    async function postJson(url, payload, fallbackError) {
+      const response = await fetch(url, {
         method: "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json", Accept: "application/json" },
         body: JSON.stringify(payload || {})
       });
-      const contentType = res.headers.get("Content-Type") || "";
-      let data = null;
+      const contentType = response.headers.get("Content-Type") || "";
+      let resData = null;
       if (contentType.includes("application/json")) {
-        data = await res.json();
+        resData = await response.json();
       } else {
-        const text = await res.text();
-        throw new Error(`HTTP ${res.status}: ${text.slice(0, 120) || fallbackError}`);
+        const text = await response.text();
+        throw new Error(`HTTP ${response.status}: ${text.slice(0, 120) || fallbackError}`);
       }
-      if (!res.ok || !data || !data.success) {
-        showAuthError((data && data.error) || `${fallbackError} (HTTP ${res.status})`);
-        return null;
-      }
-      return data;
+      return { ok: response.ok, httpStatus: response.status, data: resData };
     }
 
+    // 6-box individual digit input handlers (auto-advance, backspace, arrows, paste)
+    digitInputs.forEach((input, idx) => {
+      input.addEventListener("input", (e) => {
+        const rawDigits = (e.target.value || "").replace(/\D/g, "");
+        if (!rawDigits) {
+          input.value = "";
+          syncFilledClasses();
+          return;
+        }
+        if (rawDigits.length > 1) {
+          const chars = rawDigits.slice(0, 6).split("");
+          const start = rawDigits.length >= 6 ? 0 : idx;
+          chars.forEach((ch, offset) => {
+            if (digitInputs[start + offset]) {
+              digitInputs[start + offset].value = ch;
+            }
+          });
+          syncFilledClasses();
+          const nextIdx = Math.min(start + chars.length, digitInputs.length - 1);
+          digitInputs[nextIdx].focus();
+          return;
+        }
+        input.value = rawDigits;
+        syncFilledClasses();
+        if (idx < digitInputs.length - 1) {
+          digitInputs[idx + 1].focus();
+          digitInputs[idx + 1].select();
+        }
+      });
+
+      input.addEventListener("focus", () => {
+        input.select();
+      });
+
+      input.addEventListener("keydown", (e) => {
+        if (e.key === "Backspace") {
+          if (input.value) {
+            input.value = "";
+            syncFilledClasses();
+            e.preventDefault();
+          } else if (idx > 0) {
+            digitInputs[idx - 1].value = "";
+            syncFilledClasses();
+            digitInputs[idx - 1].focus();
+            e.preventDefault();
+          }
+        } else if (e.key === "ArrowLeft" && idx > 0) {
+          digitInputs[idx - 1].focus();
+          e.preventDefault();
+        } else if (e.key === "ArrowRight" && idx < digitInputs.length - 1) {
+          digitInputs[idx + 1].focus();
+          e.preventDefault();
+        } else if (e.key === "Enter" && getOtpValue().length === 6 && verifyForm) {
+          e.preventDefault();
+          verifyForm.requestSubmit();
+        }
+      });
+
+      input.addEventListener("paste", (e) => {
+        e.preventDefault();
+        const clipboard = (e.clipboardData || window.clipboardData)?.getData("text") || "";
+        const digits = clipboard.replace(/\D/g, "").slice(0, 6);
+        if (!digits) return;
+        const start = digits.length >= 6 ? 0 : idx;
+        digits.split("").forEach((ch, offset) => {
+          if (digitInputs[start + offset]) {
+            digitInputs[start + offset].value = ch;
+          }
+        });
+        syncFilledClasses();
+        const focusIdx = start + digits.length;
+        if (focusIdx < digitInputs.length) {
+          digitInputs[focusIdx].focus();
+        } else if (verifyBtn) {
+          verifyBtn.focus();
+        }
+      });
+    });
+
+    async function submitAuth(endpoint, payload) {
+      const result = await postJson(endpoint, payload, "Authentication failed.");
+      const ok = result.ok;
+      const httpStatus = result.httpStatus;
+      const resData = result.data;
+      if (!ok || !resData || !resData.success) {
+        showError((resData && resData.error) || `Authentication failed (HTTP ${httpStatus}).`);
+        return null;
+      }
+      return resData;
+    }
+
+    // Bottom link toggle between Log In mode and Create Account mode
+    if (switchBtn) {
+      switchBtn.addEventListener("click", () => {
+        clearMessages();
+        applyAuthMode(authMode === "login" ? "register" : "login");
+        if (emailInput) emailInput.focus();
+      });
+    }
+
+    document.addEventListener("receiptlens:langchange", () => {
+      applyAuthMode(authMode);
+      updateResendLabel();
+    });
+
+    // Step 1: Log In or Create Account form submit
     if (loginForm) {
       loginForm.addEventListener("submit", async (e) => {
         e.preventDefault();
-        if (errorBox) errorBox.classList.add("hidden");
-        const email = document.getElementById("email").value.trim();
-        const password = document.getElementById("password").value;
+        clearMessages();
+        const email = emailInput ? emailInput.value.trim().toLowerCase() : "";
+        const password = passwordInput ? passwordInput.value : "";
 
+        if (!email) {
+          showError("Please enter a valid email address.");
+          return;
+        }
+        if (!password) {
+          showError("Password is required.");
+          return;
+        }
+        if (authMode === "register" && password.length < 6) {
+          showError("Password must be at least 6 characters long.");
+          return;
+        }
+
+        if (continueBtn) continueBtn.disabled = true;
         try {
-          const data = await postAuthJson("/login", { email, password }, "Sign in failed.", t("network_auth_error"));
-          if (data) window.location.href = data.redirect || "/";
+          const endpoint = authMode === "register" ? "/api/auth/register" : "/api/auth/login";
+          const payload =
+            authMode === "register"
+              ? { email, password, mode: "register" }
+              : { email, password, mode: "login" };
+
+          const resData = await submitAuth(endpoint, payload);
+          if (!resData) return;
+
+          const authStatus = resData.status;
+          if (authStatus === "authenticated") {
+            window.location.href = resData.redirect || "/";
+            return;
+          }
+          if (authStatus === "otp_required") {
+            pendingPassword = password;
+            showVerifyStep(
+              resData.email || email,
+              Boolean(resData.dev_mode),
+              resData.resend_cooldown_seconds || 60
+            );
+          }
         } catch (err) {
           const isNetworkFailure = err instanceof TypeError;
-          showAuthError(isNetworkFailure ? t("network_auth_error") : err.message || t("network_auth_error"));
+          showError(isNetworkFailure ? t("network_auth_error") : err.message || t("network_auth_error"));
+        } finally {
+          if (continueBtn) continueBtn.disabled = false;
         }
       });
     }
 
-    if (signupForm) {
-      signupForm.addEventListener("submit", async (e) => {
+    // Step 2: Verify 6-digit OTP form submit
+    if (verifyForm) {
+      verifyForm.addEventListener("submit", async (e) => {
         e.preventDefault();
-        if (errorBox) errorBox.classList.add("hidden");
-        const name = document.getElementById("name").value.trim();
-        const email = document.getElementById("email").value.trim();
-        const password = document.getElementById("password").value;
+        clearMessages();
+        const code = getOtpValue();
+        if (code.length !== 6) {
+          showError(t("otp_code_incomplete"));
+          triggerShake();
+          return;
+        }
 
+        if (verifyBtn) verifyBtn.disabled = true;
         try {
-          const data = await postAuthJson("/signup", { name, email, password }, "Could not create account.", t("network_auth_error"));
-          if (data) window.location.href = data.redirect || "/";
+          const result = await postJson(
+            "/api/auth/verify-otp",
+            { email: pendingEmail, code },
+            "Verification failed."
+          );
+          const ok = result.ok;
+          const httpStatus = result.httpStatus;
+          const resData = result.data;
+          if (!ok || !resData || !resData.success) {
+            showError((resData && resData.error) || `Verification failed (HTTP ${httpStatus}).`);
+            triggerShake();
+            if (resData && (resData.locked || resData.expired)) {
+              clearOtpBoxes(true);
+            }
+            return;
+          }
+          stopResendTimer();
+          window.location.href = resData.redirect || "/";
         } catch (err) {
           const isNetworkFailure = err instanceof TypeError;
-          showAuthError(isNetworkFailure ? t("network_auth_error") : err.message || t("network_auth_error"));
+          showError(isNetworkFailure ? t("network_auth_error") : err.message || t("network_auth_error"));
+        } finally {
+          if (verifyBtn) verifyBtn.disabled = false;
         }
       });
     }
 
-    if (demoBtn) {
+    if (changeBtn) {
+      changeBtn.addEventListener("click", showAuthFormStep);
+    }
+
+    if (resendBtn) {
+      resendBtn.addEventListener("click", async () => {
+        if (!pendingEmail || !pendingPassword || resendSecondsLeft > 0) return;
+        clearMessages();
+        resendBtn.disabled = true;
+        try {
+          const resData = await submitAuth("/api/auth/login", {
+            email: pendingEmail,
+            password: pendingPassword,
+            mode: "login"
+          });
+          if (resData && resData.status === "otp_required") {
+            clearOtpBoxes(true);
+            if (devBanner) devBanner.classList.toggle("hidden", !resData.dev_mode);
+            showSuccess(t("otp_resent_msg"));
+            startResendTimer(resData.resend_cooldown_seconds || 60);
+          } else if (resData && resData.status === "authenticated") {
+            window.location.href = resData.redirect || "/";
+          } else {
+            updateResendLabel();
+          }
+        } catch (err) {
+          const isNetworkFailure = err instanceof TypeError;
+          showError(isNetworkFailure ? t("network_auth_error") : err.message || t("network_auth_error"));
+          updateResendLabel();
+        }
+      });
+    }
+
+    applyAuthMode(authMode);
+  }
+
+  function initAuthPages() {
+    document.querySelectorAll("[data-otp-widget]").forEach((widgetEl) => {
+      initOtpAuthWidget(widgetEl);
+    });
+
+    // Wire all 1-click "Continue as Demo Explorer" buttons
+    document.querySelectorAll("[data-demo-explorer-btn], #demo-login-btn").forEach((demoBtn) => {
+      if (demoBtn.dataset.demoWired === "true") return;
+      demoBtn.dataset.demoWired = "true";
       demoBtn.addEventListener("click", async () => {
         demoBtn.disabled = true;
+        const container = demoBtn.closest("[data-otp-widget]") || document;
+        const errorBox = container.querySelector("[data-otp-error]") || document.getElementById("auth-error");
         if (errorBox) errorBox.classList.add("hidden");
         try {
-          const data = await postAuthJson("/auth/demo", {}, "Demo login failed.", t("network_demo_error"));
-          if (data) {
+          const res = await fetch("/auth/demo", {
+            method: "POST",
+            credentials: "same-origin",
+            headers: { "Content-Type": "application/json", Accept: "application/json" },
+            body: JSON.stringify({})
+          });
+          const data = await res.json();
+          if (res.ok && data && data.success) {
             window.location.href = data.redirect || "/";
             return;
           }
+          if (errorBox) {
+            errorBox.textContent = (data && data.error) || "Demo login failed.";
+            errorBox.classList.remove("hidden");
+          }
           demoBtn.disabled = false;
         } catch (err) {
-          const isNetworkFailure = err instanceof TypeError;
-          showAuthError(isNetworkFailure ? t("network_demo_error") : err.message || t("network_demo_error"));
+          if (errorBox) {
+            errorBox.textContent = err instanceof TypeError ? t("network_demo_error") : err.message || t("network_demo_error");
+            errorBox.classList.remove("hidden");
+          }
           demoBtn.disabled = false;
         }
       });
+    });
+
+    // Wire Dashboard Email OTP Verification / Account Switch Modal
+    const otpModal = document.getElementById("otp-auth-modal");
+    const openOtpModalBtn = document.getElementById("open-otp-modal-btn");
+    const closeOtpModalBtn = document.getElementById("close-otp-modal-btn");
+    const userDropdown = document.getElementById("user-dropdown-menu");
+    const userMenuBtn = document.getElementById("user-menu-btn");
+
+    if (otpModal) {
+      const openOtpModal = () => {
+        if (userDropdown) userDropdown.classList.add("hidden");
+        if (userMenuBtn) userMenuBtn.setAttribute("aria-expanded", "false");
+        otpModal.classList.remove("hidden");
+      };
+      const closeOtpModal = () => {
+        otpModal.classList.add("hidden");
+      };
+
+      if (openOtpModalBtn) openOtpModalBtn.addEventListener("click", openOtpModal);
+      if (closeOtpModalBtn) closeOtpModalBtn.addEventListener("click", closeOtpModal);
+      otpModal.addEventListener("click", (e) => {
+        if (e.target === otpModal) closeOtpModal();
+      });
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && !otpModal.classList.contains("hidden")) closeOtpModal();
+      });
+
+      if (document.body.dataset.userVerified === "false") {
+        openOtpModal();
+      }
     }
   }
 

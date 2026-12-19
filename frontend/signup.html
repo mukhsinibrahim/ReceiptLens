@@ -64,31 +64,20 @@
   </header>
 
   <main class="auth-page">
-    <section class="auth-card">
+    <section class="auth-card" data-otp-widget="signup" data-auth-initial-mode="register">
       <div class="auth-header">
         <img src="/static/images/logo.svg" alt="ReceiptLens" />
-        <h1 data-i18n="signup_title">Create your account</h1>
-        <p data-i18n="signup_subtitle">Start organizing receipts with OpenCV + OCR</p>
+        <h1 data-auth-heading data-i18n="signup_title">Create your account</h1>
+        <p data-auth-subtitle data-i18n="signup_subtitle">Sign up to start tracking your receipts</p>
       </div>
 
-      <div id="auth-error" class="alert alert-error {% if not error %}hidden{% endif %}" style="margin-bottom: 16px;">
+      <div id="auth-error" class="alert alert-error {% if not error %}hidden{% endif %}" data-otp-error style="margin-bottom: 16px;">
         {{ error or "" }}
       </div>
+      <div class="alert alert-success hidden" data-otp-success style="margin-bottom: 16px;"></div>
 
-      <form id="signup-form" class="auth-form" method="POST" action="/signup">
-        <div class="form-group">
-          <label for="name" data-i18n="name_label">Full Name</label>
-          <input
-            type="text"
-            id="name"
-            name="name"
-            class="form-control"
-            data-i18n-placeholder="name_placeholder"
-            placeholder="Amina Hassan"
-            required
-          />
-        </div>
-
+      <!-- Step 1: Classic Create Account / Log In Form -->
+      <form id="unified-auth-form" class="auth-form" data-otp-login-form novalidate>
         <div class="form-group">
           <label for="email" data-i18n="email_label">Email Address</label>
           <input
@@ -96,8 +85,10 @@
             id="email"
             name="email"
             class="form-control"
+            data-otp-email
             data-i18n-placeholder="email_placeholder"
             placeholder="you@example.com"
+            autocomplete="email"
             required
           />
         </div>
@@ -109,27 +100,66 @@
             id="password"
             name="password"
             class="form-control"
+            data-otp-password
             data-i18n-placeholder="signup_password_placeholder"
             placeholder="At least 6 characters"
+            autocomplete="new-password"
             minlength="6"
             required
           />
         </div>
 
-        <button type="submit" class="btn btn-primary" data-i18n="signup_btn">Create Account</button>
+        <button type="submit" class="btn btn-primary" data-otp-continue-btn data-i18n="auth_continue_btn">
+          Continue
+        </button>
+      </form>
+
+      <!-- Step 2: 6-Box Individual Digit Verification (hidden until after submit) -->
+      <form class="auth-form otp-step hidden" data-otp-verify-form novalidate>
+        <p class="otp-target-hint">
+          <span class="otp-received-heading" data-i18n="otp_received_msg">You received a 6-digit verification code in your email</span>
+          <strong data-otp-target-email></strong>
+        </p>
+
+        <div class="otp-dev-banner hidden" data-otp-dev-banner role="status">
+          <strong data-i18n="otp_dev_title">Offline Dev Mode:</strong>
+          <span data-i18n="otp_dev_hint">SMTP is not configured. Check the Flask console for [DEV OTP] Code.</span>
+        </div>
+
+        <div class="otp-boxes" role="group" aria-label="6-digit verification code" data-otp-boxes>
+          <input type="text" class="otp-digit-input" inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="one-time-code" aria-label="Digit 1 of 6" />
+          <input type="text" class="otp-digit-input" inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="Digit 2 of 6" />
+          <input type="text" class="otp-digit-input" inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="Digit 3 of 6" />
+          <input type="text" class="otp-digit-input" inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="Digit 4 of 6" />
+          <input type="text" class="otp-digit-input" inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="Digit 5 of 6" />
+          <input type="text" class="otp-digit-input" inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="Digit 6 of 6" />
+        </div>
+
+        <button type="submit" class="btn btn-primary" data-otp-verify-btn data-i18n="otp_verify_continue_btn">
+          Verify &amp; Continue
+        </button>
+
+        <div class="otp-resend-row">
+          <button type="button" class="otp-link-btn" data-otp-change-btn data-i18n="otp_change_email">
+            Back
+          </button>
+          <button type="button" class="otp-link-btn otp-resend-btn" data-otp-resend-btn disabled>
+            Resend code in 60s
+          </button>
+        </div>
       </form>
 
       <div class="auth-divider">
         <span data-i18n="or_divider">or</span>
       </div>
 
-      <button type="button" id="demo-login-btn" class="btn btn-demo" style="width: 100%;" data-i18n="try_demo_btn">
-        Try Demo Account
+      <button type="button" id="demo-login-btn" data-demo-explorer-btn class="btn btn-demo" style="width: 100%;" data-i18n="try_demo_btn">
+        Continue as Demo Explorer
       </button>
 
-      <p class="auth-footer">
-        <span data-i18n="have_account">Already have an account?</span>
-        <a href="/login" data-i18n="signin_link">Sign in</a>
+      <p class="auth-footer" data-auth-switch-footer>
+        <span data-auth-switch-prompt data-i18n="have_account">Already have an account?</span>
+        <button type="button" class="auth-switch-btn" data-auth-switch-btn data-i18n="signin_link">Log in</button>
       </p>
     </section>
   </main>

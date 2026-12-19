@@ -36,8 +36,21 @@ def init_db():
                 email TEXT UNIQUE NOT NULL,
                 password_hash TEXT NOT NULL,
                 is_demo INTEGER DEFAULT 0,
+                is_verified INTEGER NOT NULL DEFAULT 0,
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             );
+
+            CREATE TABLE IF NOT EXISTS email_otps (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                email TEXT NOT NULL,
+                code TEXT NOT NULL,
+                expires_at TEXT NOT NULL,
+                attempts INTEGER NOT NULL DEFAULT 0,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_email_otps_email
+                ON email_otps (email);
 
             CREATE TABLE IF NOT EXISTS receipts (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -81,6 +94,18 @@ def init_db():
         conn.execute(
             "CREATE INDEX IF NOT EXISTS idx_receipts_user_ref ON receipts (user_id, reference_id)"
         )
+
+        # Safe schema migration for existing SQLite databases created before OTP verification
+        user_cols = {
+            row["name"]
+            for row in conn.execute("PRAGMA table_info(users)").fetchall()
+        }
+        if "is_verified" not in user_cols:
+            conn.execute(
+                "ALTER TABLE users ADD COLUMN is_verified INTEGER NOT NULL DEFAULT 0"
+            )
+            conn.execute("UPDATE users SET is_verified = 1")
+
         conn.commit()
         seed_demo_data(conn)
     finally:
@@ -219,8 +244,8 @@ def seed_demo_data(conn=None):
         if row is None:
             cursor = conn.execute(
                 """
-                INSERT INTO users (name, email, password_hash, is_demo)
-                VALUES (?, ?, ?, 1)
+                INSERT INTO users (name, email, password_hash, is_demo, is_verified)
+                VALUES (?, ?, ?, 1, 1)
                 """,
                 ("Demo Explorer", demo_email, generate_password_hash("demo1234")),
             )
@@ -228,6 +253,11 @@ def seed_demo_data(conn=None):
             demo_user_id = cursor.lastrowid
         else:
             demo_user_id = row["id"]
+            conn.execute(
+                "UPDATE users SET is_verified = 1 WHERE id = ?",
+                (demo_user_id,),
+            )
+            conn.commit()
 
         seed_demo_receipts_for_user(demo_user_id, conn=conn)
         return demo_user_id

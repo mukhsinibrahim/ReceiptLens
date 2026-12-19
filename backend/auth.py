@@ -1,6 +1,6 @@
 """Authentication routes, Werkzeug password hashing, Flask-Login sessions, and Demo login."""
 
-from flask import Blueprint, jsonify, redirect, render_template, request, url_for
+from flask import Blueprint, jsonify, redirect, render_template, request, session, url_for
 from flask_login import LoginManager, UserMixin, current_user, login_required, login_user, logout_user
 from werkzeug.security import check_password_hash, generate_password_hash
 
@@ -14,11 +14,12 @@ login_manager.login_view = "auth.login"
 class User(UserMixin):
     """Authenticated user model backed by SQLite."""
 
-    def __init__(self, user_id, name, email, is_demo=False):
+    def __init__(self, user_id, name, email, is_demo=False, is_verified=False):
         self.id = user_id
         self.name = name
         self.email = email
         self.is_demo = bool(is_demo)
+        self.is_verified = bool(is_verified)
 
 
 @login_manager.user_loader
@@ -27,12 +28,18 @@ def load_user(user_id):
     conn = get_db_connection()
     try:
         row = conn.execute(
-            "SELECT id, name, email, is_demo FROM users WHERE id = ?",
+            "SELECT id, name, email, is_demo, is_verified FROM users WHERE id = ?",
             (user_id,),
         ).fetchone()
         if row is None:
             return None
-        return User(row["id"], row["name"], row["email"], row["is_demo"])
+        return User(
+            row["id"],
+            row["name"],
+            row["email"],
+            row["is_demo"],
+            row["is_verified"],
+        )
     finally:
         conn.close()
 
@@ -76,7 +83,7 @@ def login():
     conn = get_db_connection()
     try:
         row = conn.execute(
-            "SELECT id, name, email, password_hash, is_demo FROM users WHERE email = ?",
+            "SELECT id, name, email, password_hash, is_demo, is_verified FROM users WHERE email = ?",
             (email,),
         ).fetchone()
     finally:
@@ -88,8 +95,33 @@ def login():
             return jsonify({"success": False, "error": message}), 401
         return render_template("login.html", error=message), 401
 
-    user = User(row["id"], row["name"], row["email"], row["is_demo"])
+    if not row["is_verified"] and not row["is_demo"]:
+        message = "Please verify your email with the 6-digit code before signing in."
+        if _wants_json_response():
+            return (
+                jsonify(
+                    {
+                        "success": False,
+                        "requires_otp": True,
+                        "email": email,
+                        "error": message,
+                    }
+                ),
+                403,
+            )
+        return render_template("login.html", error=message), 403
+
+    user = User(
+        row["id"],
+        row["name"],
+        row["email"],
+        row["is_demo"],
+        row["is_verified"],
+    )
     login_user(user, remember=True)
+    session["user_id"] = user.id
+    session["user_email"] = user.email
+    session["is_verified"] = user.is_verified
 
     if _wants_json_response():
         return jsonify(
@@ -101,6 +133,7 @@ def login():
                     "name": user.name,
                     "email": user.email,
                     "is_demo": user.is_demo,
+                    "is_verified": user.is_verified,
                 },
             }
         )
@@ -146,8 +179,8 @@ def signup():
 
         cursor = conn.execute(
             """
-            INSERT INTO users (name, email, password_hash, is_demo)
-            VALUES (?, ?, ?, 0)
+            INSERT INTO users (name, email, password_hash, is_demo, is_verified)
+            VALUES (?, ?, ?, 0, 0)
             """,
             (name, email, generate_password_hash(password)),
         )
@@ -156,8 +189,11 @@ def signup():
     finally:
         conn.close()
 
-    user = User(new_user_id, name, email, is_demo=False)
+    user = User(new_user_id, name, email, is_demo=False, is_verified=False)
     login_user(user, remember=True)
+    session["user_id"] = user.id
+    session["user_email"] = user.email
+    session["is_verified"] = False
 
     if _wants_json_response():
         return jsonify(
@@ -169,6 +205,7 @@ def signup():
                     "name": user.name,
                     "email": user.email,
                     "is_demo": False,
+                    "is_verified": False,
                 },
             }
         ), 201
@@ -184,7 +221,7 @@ def demo_login():
     conn = get_db_connection()
     try:
         row = conn.execute(
-            "SELECT id, name, email, is_demo FROM users WHERE id = ?",
+            "SELECT id, name, email, is_demo, is_verified FROM users WHERE id = ?",
             (demo_user_id,),
         ).fetchone()
     finally:
@@ -193,8 +230,17 @@ def demo_login():
     if row is None:
         return jsonify({"success": False, "error": "Demo account could not be initialized."}), 500
 
-    demo_user = User(row["id"], row["name"], row["email"], row["is_demo"])
+    demo_user = User(
+        row["id"],
+        row["name"],
+        row["email"],
+        row["is_demo"],
+        row["is_verified"],
+    )
     login_user(demo_user, remember=True)
+    session["user_id"] = demo_user.id
+    session["user_email"] = demo_user.email
+    session["is_verified"] = True
 
     if _wants_json_response():
         return jsonify(
@@ -206,6 +252,7 @@ def demo_login():
                     "name": demo_user.name,
                     "email": demo_user.email,
                     "is_demo": True,
+                    "is_verified": True,
                 },
             }
         )
@@ -216,6 +263,9 @@ def demo_login():
 def logout():
     """Log out the current user and return to the login screen."""
     logout_user()
+    session.pop("user_id", None)
+    session.pop("user_email", None)
+    session.pop("is_verified", None)
     if _wants_json_response():
         return jsonify({"success": True, "redirect": url_for("auth.login")})
     return redirect(url_for("auth.login"))
@@ -233,6 +283,7 @@ def get_current_user():
                 "name": current_user.name,
                 "email": current_user.email,
                 "is_demo": current_user.is_demo,
+                "is_verified": current_user.is_verified,
             },
         }
     )
