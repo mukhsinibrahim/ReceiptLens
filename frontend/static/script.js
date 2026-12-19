@@ -2072,10 +2072,32 @@
       });
     }
 
+    initPasswordToggles();
     initAuthPages();
     initDashboard();
     initMobileMoneyModal();
   });
+
+  function initPasswordToggles() {
+    document.querySelectorAll("[data-password-toggle]").forEach((btn) => {
+      if (btn.dataset.pwToggleWired === "true") return;
+      btn.dataset.pwToggleWired = "true";
+      btn.addEventListener("click", () => {
+        const wrap = btn.closest(".password-input-wrap");
+        const input = wrap ? wrap.querySelector("input") : null;
+        if (!input) return;
+        const isHidden = input.type === "password";
+        input.type = isHidden ? "text" : "password";
+        const eyeOpen = btn.querySelector(".icon-eye-open");
+        const eyeOff = btn.querySelector(".icon-eye-off");
+        if (eyeOpen) eyeOpen.classList.toggle("hidden", isHidden);
+        if (eyeOff) eyeOff.classList.toggle("hidden", !isHidden);
+        btn.setAttribute("aria-pressed", String(isHidden));
+        btn.setAttribute("aria-label", isHidden ? "Hide password" : "Show password");
+        btn.title = isHidden ? "Hide password" : "Show password";
+      });
+    });
+  }
 
   function initMobileMoneyModal() {
     const openBtn = document.getElementById("open-mm-modal-btn");

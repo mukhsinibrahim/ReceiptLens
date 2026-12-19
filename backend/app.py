@@ -16,6 +16,7 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from email.message import EmailMessage
 
+from dotenv import load_dotenv
 from flask import Flask, Response, abort, jsonify, render_template, request, send_from_directory, session, url_for
 from flask_login import current_user, login_required, login_user
 from werkzeug.security import check_password_hash, generate_password_hash
@@ -26,6 +27,9 @@ BACKEND_DIR = os.path.dirname(os.path.abspath(__file__))
 PROJECT_ROOT = os.path.dirname(BACKEND_DIR)
 if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
+
+load_dotenv(os.path.join(PROJECT_ROOT, ".env"))
+load_dotenv()
 
 from backend.auth import User, auth_bp, login_manager  # noqa: E402
 from backend.database import get_db_connection, init_db  # noqa: E402
@@ -136,19 +140,24 @@ def generate_otp_code():
 
 def send_otp_email(recipient_email, code):
     """Send a 6-digit OTP via Gmail SMTP, or print to Flask console in offline dev mode."""
-    smtp_email = (os.environ.get("SMTP_EMAIL") or "").strip()
-    smtp_password = (os.environ.get("SMTP_APP_PASSWORD") or "").strip()
+    smtp_email = (os.getenv("SMTP_EMAIL") or "").strip()
+    smtp_password = (os.getenv("SMTP_APP_PASSWORD") or "").strip().replace(" ", "")
 
-    if not smtp_email:
+    placeholder_emails = {"", "your_email@gmail.com"}
+    placeholder_passwords = {"", "your_16_char_app_password"}
+
+    if smtp_email.lower() in placeholder_emails:
         print(f"[DEV OTP] Code: {code}", flush=True)
         print(f"[DEV OTP] Recipient: {recipient_email} | Code: {code}", flush=True)
         return {"dev_mode": True}
 
-    if not smtp_password:
-        raise RuntimeError("SMTP_APP_PASSWORD environment variable is not configured.")
+    if smtp_password.lower() in placeholder_passwords:
+        print(f"[DEV OTP] Code: {code}", flush=True)
+        print(f"[DEV OTP] Recipient: {recipient_email} | Code: {code}", flush=True)
+        return {"dev_mode": True}
 
-    smtp_host = (os.environ.get("SMTP_HOST") or "smtp.gmail.com").strip()
-    smtp_port = int(os.environ.get("SMTP_PORT", "465"))
+    smtp_host = (os.getenv("SMTP_HOST") or "smtp.gmail.com").strip()
+    smtp_port = int(os.getenv("SMTP_PORT", "465"))
 
     msg = EmailMessage()
     msg["Subject"] = "Your ReceiptLens Verification Code"
@@ -189,7 +198,9 @@ def send_otp_email(recipient_email, code):
             server.send_message(msg)
     else:
         with smtplib.SMTP(smtp_host, smtp_port, timeout=12) as server:
+            server.ehlo()
             server.starttls()
+            server.ehlo()
             server.login(smtp_email, smtp_password)
             server.send_message(msg)
 

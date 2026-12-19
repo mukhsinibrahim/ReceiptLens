@@ -6,3 +6,4 @@ pillow>=10.2.0
 easyocr>=1.7.0
 pytesseract>=0.3.10
 gunicorn>=21.2.0
+python-dotenv>=1.0.0
