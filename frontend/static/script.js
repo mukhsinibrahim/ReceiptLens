@@ -1020,7 +1020,15 @@
       resetNewPasswordInput || resetSubmitBtn
     );
 
-    function showVerifyStep(email, devMode, cooldownSeconds = 60) {
+    function setDevBannerText(bannerEl, defaultKey, customNotice) {
+      if (!bannerEl) return;
+      const hintSpan = bannerEl.querySelector("span");
+      if (hintSpan) {
+        hintSpan.textContent = customNotice || t(defaultKey);
+      }
+    }
+
+    function showVerifyStep(email, devMode, cooldownSeconds = 60, devNotice = "") {
       screenState = "verify";
       pendingEmail = email;
       stopResetTimer();
@@ -1033,7 +1041,10 @@
       if (dividerEl) dividerEl.classList.remove("hidden");
       if (demoBtnEl) demoBtnEl.classList.remove("hidden");
       if (verifyForm) verifyForm.classList.remove("hidden");
-      if (devBanner) devBanner.classList.toggle("hidden", !devMode);
+      if (devBanner) {
+        setDevBannerText(devBanner, "otp_dev_hint", devNotice);
+        devBanner.classList.toggle("hidden", !devMode);
+      }
       verifyOtpBoxes.clear(true);
       startResendTimer(cooldownSeconds);
     }
@@ -1079,7 +1090,7 @@
       }
     }
 
-    function showResetStep2(email, devMode, cooldownSeconds = 60, statusMessage = "") {
+    function showResetStep2(email, devMode, cooldownSeconds = 60, statusMessage = "", devNotice = "") {
       screenState = "reset_step2";
       resetEmail = email;
       if (headingEl) headingEl.textContent = t("reset_title");
@@ -1093,7 +1104,10 @@
       if (switchFooter) switchFooter.classList.add("hidden");
       if (resetConfirmForm) resetConfirmForm.classList.remove("hidden");
       if (resetFooter) resetFooter.classList.remove("hidden");
-      if (resetDevBanner) resetDevBanner.classList.toggle("hidden", !devMode);
+      if (resetDevBanner) {
+        setDevBannerText(resetDevBanner, "reset_dev_hint", devNotice);
+        resetDevBanner.classList.toggle("hidden", !devMode);
+      }
       if (resetNewPasswordInput) resetNewPasswordInput.value = "";
       if (statusMessage) showSuccess(statusMessage);
       resetOtpBoxes.clear(true);
@@ -1207,7 +1221,8 @@
             showVerifyStep(
               resData.email || email,
               Boolean(resData.dev_mode),
-              resData.resend_cooldown_seconds || 60
+              resData.resend_cooldown_seconds || 60,
+              resData.notice || ""
             );
           }
         } catch (err) {
@@ -1277,8 +1292,11 @@
           });
           if (resData && resData.status === "otp_required") {
             verifyOtpBoxes.clear(true);
-            if (devBanner) devBanner.classList.toggle("hidden", !resData.dev_mode);
-            showSuccess(t("otp_resent_msg"));
+            if (devBanner) {
+              setDevBannerText(devBanner, "otp_dev_hint", resData.notice || "");
+              devBanner.classList.toggle("hidden", !resData.dev_mode);
+            }
+            showSuccess(resData.notice || t("otp_resent_msg"));
             startResendTimer(resData.resend_cooldown_seconds || 60);
           } else if (resData && resData.status === "authenticated") {
             window.location.href = resData.redirect || "/";
@@ -1312,7 +1330,8 @@
               resData.email || email,
               Boolean(resData.dev_mode),
               resData.resend_cooldown_seconds || 60,
-              resData.message || ""
+              resData.message || "",
+              resData.notice || ""
             );
           }
         } catch (err) {
@@ -1384,7 +1403,10 @@
           const resData = await submitAuth("/api/auth/forgot-password", { email: resetEmail });
           if (resData) {
             resetOtpBoxes.clear(true);
-            if (resetDevBanner) resetDevBanner.classList.toggle("hidden", !resData.dev_mode);
+            if (resetDevBanner) {
+              setDevBannerText(resetDevBanner, "reset_dev_hint", resData.notice || "");
+              resetDevBanner.classList.toggle("hidden", !resData.dev_mode);
+            }
             showSuccess(resData.message || t("otp_resent_msg"));
             startResetTimer(resData.resend_cooldown_seconds || 60);
           } else {

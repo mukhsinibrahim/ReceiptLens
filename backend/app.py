@@ -188,31 +188,53 @@ def generate_otp_code():
     return str(secrets.randbelow(900000) + 100000)
 
 
+def _get_smtp_credentials():
+    """Return cleaned Gmail SMTP credentials stripped of spaces and surrounding quotes."""
+    smtp_email = os.getenv("SMTP_EMAIL", "").strip().strip('"').strip("'")
+    smtp_password = (
+        os.getenv("SMTP_APP_PASSWORD", "")
+        .replace(" ", "")
+        .strip()
+        .strip('"')
+        .strip("'")
+    )
+    return smtp_email, smtp_password
+
+
 def _is_smtp_configured():
     """Return True when real (non-placeholder) Gmail SMTP credentials are available."""
-    smtp_email = (os.getenv("SMTP_EMAIL") or "").strip().lower()
-    smtp_password = (os.getenv("SMTP_APP_PASSWORD") or "").strip().replace(" ", "").lower()
-    if smtp_email in {"", "your_email@gmail.com"}:
+    smtp_email, smtp_password = _get_smtp_credentials()
+    if smtp_email.lower() in {"", "your_email@gmail.com"}:
         return False
-    if smtp_password in {"", "your_16_char_app_password"}:
+    if smtp_password.lower() in {"", "your_16_char_app_password"}:
         return False
     return True
 
 
+def _print_dev_otp(recipient_email, code, is_reset=False):
+    """Print the 6-digit OTP clearly to the Flask console for local offline testing."""
+    print(f"[DEV OTP] Code for {recipient_email}: {code}", flush=True)
+    if is_reset:
+        print(f"[DEV RESET OTP] Code: {code}", flush=True)
+    else:
+        print(f"[DEV OTP] Code: {code}", flush=True)
+
+
 def send_otp_email(recipient_email, code, purpose="verify"):
-    """Send a 6-digit OTP via Gmail SMTP, or print to Flask console in offline dev mode."""
-    smtp_email = (os.getenv("SMTP_EMAIL") or "").strip()
-    smtp_password = (os.getenv("SMTP_APP_PASSWORD") or "").strip().replace(" ", "")
+    """Send a 6-digit OTP via Gmail SMTP (465 -> 587 fallback) with graceful local dev fallback."""
+    smtp_email, smtp_password = _get_smtp_credentials()
     is_reset = purpose == "reset"
 
     if not _is_smtp_configured():
-        prefix = "[DEV RESET OTP]" if is_reset else "[DEV OTP]"
-        print(f"{prefix} Code: {code}", flush=True)
-        print(f"{prefix} Recipient: {recipient_email} | Code: {code}", flush=True)
-        return {"dev_mode": True}
+        _print_dev_otp(recipient_email, code, is_reset=is_reset)
+        return {"dev_mode": True, "smtp_fallback": False, "notice": ""}
 
-    smtp_host = (os.getenv("SMTP_HOST") or "smtp.gmail.com").strip()
-    smtp_port = int(os.getenv("SMTP_PORT", "465"))
+    smtp_host = (os.getenv("SMTP_HOST") or "smtp.gmail.com").strip().strip('"').strip("'")
+    raw_port = (os.getenv("SMTP_PORT") or "465").strip().strip('"').strip("'")
+    try:
+        preferred_port = int(raw_port)
+    except ValueError:
+        preferred_port = 465
 
     if is_reset:
         subject = "Reset Your ReceiptLens Password"
@@ -254,19 +276,46 @@ def send_otp_email(recipient_email, code, purpose="verify"):
         subtype="html",
     )
 
-    if smtp_port == 465:
-        with smtplib.SMTP_SSL(smtp_host, smtp_port, timeout=12) as server:
-            server.login(smtp_email, smtp_password)
-            server.send_message(msg)
-    else:
-        with smtplib.SMTP(smtp_host, smtp_port, timeout=12) as server:
-            server.ehlo()
-            server.starttls()
-            server.ehlo()
-            server.login(smtp_email, smtp_password)
-            server.send_message(msg)
+    ports_to_try = [587, 465] if preferred_port == 587 else [465, 587]
+    last_error = None
+    for port in ports_to_try:
+        try:
+            if port == 465:
+                with smtplib.SMTP_SSL(smtp_host, 465, timeout=10) as server:
+                    server.login(smtp_email, smtp_password)
+                    server.send_message(msg)
+            else:
+                with smtplib.SMTP(smtp_host, 587, timeout=10) as server:
+                    server.ehlo()
+                    server.starttls()
+                    server.ehlo()
+                    server.login(smtp_email, smtp_password)
+                    server.send_message(msg)
+            return {"dev_mode": False, "smtp_fallback": False, "notice": ""}
+        except (
+            smtplib.SMTPServerDisconnected,
+            smtplib.SMTPConnectError,
+            OSError,
+            TimeoutError,
+        ) as exc:
+            last_error = exc
+            print(f"[SMTP WARN] {smtp_host}:{port} failed ({exc}); trying fallback...", flush=True)
+        except smtplib.SMTPException as exc:
+            last_error = exc
+            print(f"[SMTP WARN] {smtp_host}:{port} SMTP error ({exc})", flush=True)
+            break
 
-    return {"dev_mode": False}
+    print(
+        f"[SMTP FALLBACK] Could not send email via {smtp_host} ({last_error}). "
+        f"Falling back to local terminal OTP.",
+        flush=True,
+    )
+    _print_dev_otp(recipient_email, code, is_reset=is_reset)
+    return {
+        "dev_mode": True,
+        "smtp_fallback": True,
+        "notice": "Local network blocked SMTP — check your terminal for the 6-digit code",
+    }
 
 
 def _detect_mm_provider(sms_text, provider_hint=""):
@@ -568,16 +617,20 @@ def create_app():
             )
 
         dev_mode = bool(delivery.get("dev_mode"))
+        smtp_fallback = bool(delivery.get("smtp_fallback"))
+        notice = delivery.get("notice") or ""
         return jsonify(
             {
                 "success": True,
                 "status": "otp_required",
                 "is_new_user": is_new_user,
                 "dev_mode": dev_mode,
+                "smtp_fallback": smtp_fallback,
+                "notice": notice,
                 "email": email,
                 "expires_in_seconds": OTP_EXPIRY_MINUTES * 60,
                 "resend_cooldown_seconds": OTP_RESEND_COOLDOWN_SECONDS,
-                "message": "You received a 6-digit verification code in your email",
+                "message": notice or "You received a 6-digit verification code in your email",
             }
         )
 
@@ -689,10 +742,14 @@ def create_app():
             conn.close()
 
         dev_mode = not _is_smtp_configured()
+        smtp_fallback = False
+        notice = ""
         if target_exists and code:
             try:
                 delivery = send_otp_email(email, code, purpose="reset")
                 dev_mode = bool(delivery.get("dev_mode"))
+                smtp_fallback = bool(delivery.get("smtp_fallback"))
+                notice = delivery.get("notice") or ""
             except (RuntimeError, smtplib.SMTPException, OSError) as exc:
                 return (
                     jsonify(
@@ -708,6 +765,8 @@ def create_app():
             {
                 "success": True,
                 "dev_mode": dev_mode,
+                "smtp_fallback": smtp_fallback,
+                "notice": notice,
                 "email": email,
                 "expires_in_seconds": OTP_EXPIRY_MINUTES * 60,
                 "resend_cooldown_seconds": OTP_RESEND_COOLDOWN_SECONDS,
@@ -1120,15 +1179,22 @@ def create_app():
             )
 
         dev_mode = bool(delivery.get("dev_mode"))
+        smtp_fallback = bool(delivery.get("smtp_fallback"))
+        notice = delivery.get("notice") or ""
         message = (
-            "Offline dev mode: 6-digit code printed in the Flask console."
-            if dev_mode
-            else f"A 6-digit verification code has been sent to {email}."
+            notice
+            or (
+                "Offline dev mode: 6-digit code printed in the Flask console."
+                if dev_mode
+                else f"A 6-digit verification code has been sent to {email}."
+            )
         )
         return jsonify(
             {
                 "success": True,
                 "dev_mode": dev_mode,
+                "smtp_fallback": smtp_fallback,
+                "notice": notice,
                 "email": email,
                 "expires_in_seconds": OTP_EXPIRY_MINUTES * 60,
                 "resend_cooldown_seconds": OTP_RESEND_COOLDOWN_SECONDS,
