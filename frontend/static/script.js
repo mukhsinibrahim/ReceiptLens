@@ -92,16 +92,40 @@
   };
   let rateSource = "offline_fallback";
   const CATEGORY_COLORS = {
-    Education: "#6366f1",
-    Groceries: "#059669",
-    Dining: "#f59e0b",
-    Transport: "#0284c7",
-    Utilities: "#8b5cf6",
-    Supplies: "#ec4899",
-    "Office & Tech": "#ec4899",
-    Healthcare: "#14b8a6",
-    Other: "#64748b"
+    Groceries: "#2563EB",
+    Dining: "#F59E0B",
+    Transport: "#10B981",
+    Utilities: "#8B5CF6",
+    Healthcare: "#EF4444",
+    "Office & Tech": "#06B6D4",
+    Supplies: "#EC4899",
+    Education: "#6366F1",
+    Other: "#6A89A7"
   };
+
+  const CATEGORY_FALLBACK_COLORS = [
+    "#2563EB",
+    "#F59E0B",
+    "#10B981",
+    "#8B5CF6",
+    "#EF4444",
+    "#06B6D4",
+    "#EC4899",
+    "#6A89A7"
+  ];
+
+  function getCategoryColor(category, fallbackIndex = 0) {
+    if (category && Object.prototype.hasOwnProperty.call(CATEGORY_COLORS, category)) {
+      return CATEGORY_COLORS[category];
+    }
+    const lower = String(category || "").trim().toLowerCase();
+    const matchedKey = Object.keys(CATEGORY_COLORS).find((key) => key.toLowerCase() === lower);
+    if (matchedKey) {
+      return CATEGORY_COLORS[matchedKey];
+    }
+    const safeIndex = Math.abs(Number(fallbackIndex) || 0) % CATEGORY_FALLBACK_COLORS.length;
+    return CATEGORY_FALLBACK_COLORS[safeIndex];
+  }
 
   const I18N = {
     en: {
@@ -1508,13 +1532,13 @@
     const meta = getCurrencyMeta(currentCurrency);
     const labels = entries.map(([cat]) => translateCategory(cat));
     const values = entries.map(([, val]) => Number(convertFromTZS(val, currentCurrency).toFixed(meta.decimals)));
-    const colors = entries.map(([cat]) => CATEGORY_COLORS[cat] || "#059669");
+    const colors = entries.map(([cat], idx) => getCategoryColor(cat, idx));
 
     if (legendEl) {
       legendEl.innerHTML = entries
         .map(
           ([cat, val], idx) =>
-            `<span class="legend-pill"><span class="legend-dot" style="background:${colors[idx]}"></span>${escapeHtml(
+            `<span class="legend-pill"><span class="legend-dot" style="background-color:${colors[idx]};"></span>${escapeHtml(
               translateCategory(cat)
             )}: ${formatMoney(val)}</span>`
         )
@@ -1525,8 +1549,8 @@
       if (chartInstance) {
         chartInstance.destroy();
       }
-      const textColor = currentTheme === "dark" ? "#e2e8f0" : "#1e293b";
-      const borderColor = currentTheme === "dark" ? "#111827" : "#ffffff";
+      const isDark = currentTheme === "dark";
+      const textColor = isDark ? "#BDDDFC" : "#384959";
 
       chartInstance = new window.Chart(canvas.getContext("2d"), {
         type: "doughnut",
@@ -1535,9 +1559,9 @@
           datasets: [
             {
               data: values.length ? values : [1],
-              backgroundColor: colors.length ? colors : ["#cbd5e1"],
-              borderColor: borderColor,
-              borderWidth: 3,
+              backgroundColor: colors.length ? colors : ["#6A89A7"],
+              borderColor: "#ffffff",
+              borderWidth: 2,
               hoverOffset: 6
             }
           ]
@@ -1579,14 +1603,17 @@
       ctx.moveTo(cx, cy);
       ctx.arc(cx, cy, radius, startAngle, startAngle + slice);
       ctx.closePath();
-      ctx.fillStyle = colors[idx] || "#cbd5e1";
+      ctx.fillStyle = colors[idx] || "#6A89A7";
       ctx.fill();
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 2;
+      ctx.stroke();
       startAngle += slice;
     });
 
     ctx.beginPath();
     ctx.arc(cx, cy, radius * 0.58, 0, Math.PI * 2);
-    ctx.fillStyle = currentTheme === "dark" ? "#111827" : "#ffffff";
+    ctx.fillStyle = currentTheme === "dark" ? "#384959" : "#ffffff";
     ctx.fill();
   }
 
@@ -1756,9 +1783,10 @@
       }
 
       const isDark = currentTheme === "dark";
-      const tickColor = isDark ? "#94a3b8" : "#64748b";
-      const gridColor = isDark ? "rgba(148, 163, 184, 0.12)" : "rgba(15, 23, 42, 0.07)";
-      const ceilingColor = isDark ? "#64748b" : "#94a3b8";
+      const tickColor = isDark ? "#BDDDFC" : "#6A89A7";
+      const gridColor = isDark ? "rgba(189, 221, 252, 0.14)" : "rgba(106, 137, 167, 0.14)";
+      const ceilingColor = "#6A89A7";
+      const forecastColor = isDark ? "#BDDDFC" : "#384959";
 
       budgetChartInstance = new window.Chart(canvas.getContext("2d"), {
         type: "line",
@@ -1768,8 +1796,10 @@
             {
               label: t("burn_actual_line"),
               data: actualData,
-              borderColor: "#059669",
-              backgroundColor: "rgba(5, 150, 105, 0.14)",
+              borderColor: "#88BDF2",
+              backgroundColor: isDark ? "rgba(136, 189, 242, 0.22)" : "rgba(189, 221, 252, 0.38)",
+              pointBackgroundColor: isDark ? "#BDDDFC" : "#384959",
+              pointBorderColor: "#88BDF2",
               borderWidth: 2.5,
               pointRadius: 2.5,
               pointHoverRadius: 5,
@@ -1780,8 +1810,8 @@
             {
               label: t("burn_forecast_line"),
               data: forecastData,
-              borderColor: "#f97316",
-              backgroundColor: "rgba(249, 115, 22, 0.06)",
+              borderColor: forecastColor,
+              backgroundColor: isDark ? "rgba(189, 221, 252, 0.10)" : "rgba(56, 73, 89, 0.08)",
               borderWidth: 2.25,
               borderDash: [6, 5],
               pointRadius: 0,
@@ -1883,9 +1913,10 @@
       ctx.restore();
     };
 
-    drawSeries(budgetData, "#94a3b8", true);
-    drawSeries(forecastData, "#f97316", true);
-    drawSeries(actualData, "#059669", false);
+    const isDarkFallback = currentTheme === "dark";
+    drawSeries(budgetData, "#6A89A7", true);
+    drawSeries(forecastData, isDarkFallback ? "#BDDDFC" : "#384959", true);
+    drawSeries(actualData, "#88BDF2", false);
   }
 
   function getProviderBadgeHtml(receipt) {

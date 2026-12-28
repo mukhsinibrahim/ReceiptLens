@@ -3,10 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#059669" />
+  <meta name="theme-color" content="#384959" />
   <title>Sign In — ReceiptLens</title>
   <link rel="manifest" href="/manifest.json" />
-  <link rel="icon" type="image/svg+xml" href="/static/images/logo.svg" />
+  <link rel="icon" type="image/svg+xml" href="/static/images/logo.svg?v=22" />
   <link rel="apple-touch-icon" href="/static/images/icon-192.png" />
   <link rel="stylesheet" href="/static/style.css" />
   <script>
@@ -20,7 +20,23 @@
   <!-- Animated 1.2s Startup Splash Screen -->
   <div id="splash-screen" class="splash-screen" aria-hidden="true">
     <div class="splash-logo-wrap">
-      <img src="/static/images/logo.svg" alt="ReceiptLens Logo" />
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none" role="img" aria-label="ReceiptLens Logo">
+        <defs>
+          <linearGradient id="rlGradSplashLogin" x1="12" y1="8" x2="116" y2="120" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#384959" />
+            <stop offset="100%" stop-color="#6A89A7" />
+          </linearGradient>
+        </defs>
+        <rect x="8" y="8" width="112" height="112" rx="28" fill="url(#rlGradSplashLogin)" />
+        <path d="M38 30h52a4 4 0 0 1 4 4v64l-8.5-5.5L77 98l-8.5-5.5L60 98l-8.5-5.5L43 98l-9-5.5V34a4 4 0 0 1 4-4z" fill="#ffffff" fill-opacity="0.98"/>
+        <rect x="44" y="42" width="40" height="5" rx="2.5" fill="#384959"/>
+        <rect x="44" y="54" width="28" height="4.5" rx="2.25" fill="#6A89A7" fill-opacity="0.65"/>
+        <rect x="44" y="64" width="34" height="4.5" rx="2.25" fill="#6A89A7" fill-opacity="0.65"/>
+        <rect x="44" y="74" width="22" height="4.5" rx="2.25" fill="#88BDF2"/>
+        <circle cx="84" cy="76" r="14" fill="#384959"/>
+        <circle cx="84" cy="76" r="9" fill="#BDDDFC" fill-opacity="0.22" stroke="#88BDF2" stroke-width="3"/>
+        <line x1="94" y1="86" x2="102" y2="94" stroke="#88BDF2" stroke-width="4" stroke-linecap="round"/>
+      </svg>
     </div>
     <h1 class="splash-title">ReceiptLens</h1>
     <p class="splash-subtitle" data-i18n="splash_subtitle">Smart Receipt &amp; Invoice Detector</p>
@@ -30,7 +46,7 @@
   <header class="navbar">
     <div class="navbar-inner">
       <a href="/login" class="brand">
-        <img src="/static/images/logo.svg" alt="ReceiptLens" />
+        <img src="/static/images/logo.svg?v=22" alt="ReceiptLens" />
         <span>ReceiptLens</span>
       </a>
       <div class="navbar-actions">
@@ -65,7 +81,7 @@
   <main class="auth-page">
     <section class="auth-card" data-otp-widget="login" data-auth-initial-mode="login">
       <div class="auth-header">
-        <img src="/static/images/logo.svg" alt="ReceiptLens" />
+        <img src="/static/images/logo.svg?v=22" alt="ReceiptLens" />
         <h1 data-auth-heading data-i18n="login_title">Welcome back</h1>
         <p data-auth-subtitle data-i18n="login_subtitle">Enter your email and password to access your receipts</p>
       </div>
