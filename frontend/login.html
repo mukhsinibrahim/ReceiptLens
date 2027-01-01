@@ -78,207 +78,455 @@
     </div>
   </header>
 
-  <main class="auth-page">
-    <section class="auth-card" data-otp-widget="login" data-auth-initial-mode="login">
-      <div class="auth-header">
-        <img src="/static/images/logo.svg?v=22" alt="ReceiptLens" />
-        <h1 data-auth-heading data-i18n="login_title">Welcome back</h1>
-        <p data-auth-subtitle data-i18n="login_subtitle">Enter your email and password to access your receipts</p>
-      </div>
+  <main class="auth-page auth-page-split">
+    <div class="auth-split-card">
+      <!-- Left Column: Interactive Moving Feature Showcase -->
+      <aside class="auth-showcase" data-auth-showcase aria-label="ReceiptLens feature showcase">
+        <div class="showcase-slides">
+          <!-- Slide 1: Smart AI Receipt & Camera Scanner -->
+          <article class="showcase-slide active" data-showcase-slide="0" aria-hidden="false">
+            <div class="showcase-mockup-stage">
+              <div class="mockup-card mockup-scanner" aria-hidden="true">
+                <div class="mockup-card-header">
+                  <span class="mockup-card-title">
+                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
+                      <circle cx="12" cy="13" r="4"></circle>
+                    </svg>
+                    <span>Smart OCR Scan</span>
+                  </span>
+                  <span class="mockup-live-badge mockup-badge-compact">
+                    <span class="mockup-live-dot"></span>
+                    <span>AI Active</span>
+                  </span>
+                </div>
 
-      <div id="auth-error" class="alert alert-error {% if not error %}hidden{% endif %}" data-otp-error style="margin-bottom: 16px;">
-        {{ error or "" }}
-      </div>
-      <div class="alert alert-success hidden" data-otp-success style="margin-bottom: 16px;"></div>
+                <div class="mockup-viewfinder">
+                  <span class="vf-corner vf-tl"></span>
+                  <span class="vf-corner vf-tr"></span>
+                  <span class="vf-corner vf-bl"></span>
+                  <span class="vf-corner vf-br"></span>
+                  <span class="mockup-scan-line"></span>
+                  <div class="mockup-receipt-sheet">
+                    <div class="mr-header-bar"></div>
+                    <div class="mr-sub-bar"></div>
+                    <div class="mr-divider"></div>
+                    <div class="mr-item-row"><span class="mr-bar w-60"></span><span class="mr-bar w-20"></span></div>
+                    <div class="mr-item-row"><span class="mr-bar w-50"></span><span class="mr-bar w-24"></span></div>
+                    <div class="mr-item-row"><span class="mr-bar w-40"></span><span class="mr-bar w-18"></span></div>
+                    <div class="mr-divider"></div>
+                    <div class="mr-item-row"><span class="mr-bar mr-bar-accent w-35"></span><span class="mr-bar mr-bar-accent w-28"></span></div>
+                  </div>
+                </div>
 
-      <!-- Step 1: Classic Log In / Create Account Form -->
-      <form id="unified-auth-form" class="auth-form" data-otp-login-form novalidate>
-        <div class="form-group">
-          <label for="email" data-i18n="email_label">Email Address</label>
-          <input
-            type="email"
-            id="email"
-            name="email"
-            class="form-control"
-            data-otp-email
-            data-i18n-placeholder="email_placeholder"
-            placeholder="you@example.com"
-            autocomplete="email"
-            required
-          />
+                <div class="mockup-ocr-rows">
+                  <div class="mockup-ocr-row">
+                    <span>Merchant</span>
+                    <strong>Naivas Supermarket</strong>
+                  </div>
+                  <div class="mockup-ocr-row">
+                    <span>Tax</span>
+                    <strong>TSh 6,480</strong>
+                  </div>
+                  <div class="mockup-ocr-row mockup-ocr-row-total">
+                    <span>Total</span>
+                    <strong>TSh 42,500</strong>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="showcase-copy">
+              <div class="showcase-brand-badge">
+                <svg viewBox="0 0 128 128" width="16" height="16" fill="none" aria-hidden="true">
+                  <path d="M32 18h64a6 6 0 0 1 6 6v86l-12-8-12 8-14-8-14 8-12-8-12 8V24a6 6 0 0 1 6-6z" fill="#BDDDFC" fill-opacity="0.9"/>
+                  <circle cx="84" cy="76" r="18" fill="#384959"/>
+                  <circle cx="84" cy="76" r="11" stroke="#88BDF2" stroke-width="5"/>
+                  <line x1="96" y1="88" x2="108" y2="100" stroke="#88BDF2" stroke-width="6" stroke-linecap="round"/>
+                </svg>
+                <span data-i18n="showcase_slide1_badge">AI OCR Scanner</span>
+              </div>
+              <h2 data-i18n="showcase_slide1_title">Instant Receipt &amp; Camera Scanning</h2>
+              <p data-i18n="showcase_slide1_sub">Snap a photo or upload any receipt to extract items, tax, and totals automatically.</p>
+            </div>
+          </article>
+
+          <!-- Slide 2: Real-Time Market Currency Exchange -->
+          <article class="showcase-slide" data-showcase-slide="1" aria-hidden="true">
+            <div class="showcase-mockup-stage">
+              <div class="mockup-card mockup-fx" aria-hidden="true">
+                <div class="mockup-card-header">
+                  <span class="mockup-card-title">
+                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <circle cx="12" cy="12" r="10"></circle>
+                      <path d="M2 12h20"></path>
+                      <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
+                    </svg>
+                    <span>Currency Exchange</span>
+                  </span>
+                  <span class="mockup-live-badge">
+                    <span class="mockup-live-dot"></span>
+                    <span>Live Market Rate</span>
+                  </span>
+                </div>
+
+                <div class="mockup-fx-pair">
+                  <div class="mockup-fx-box">
+                    <span class="mockup-fx-code">TZS</span>
+                    <strong class="mockup-fx-val">TSh 265,000</strong>
+                    <span class="mockup-fx-label">Tanzanian Shilling</span>
+                  </div>
+                  <div class="mockup-fx-swap" aria-hidden="true">⇄</div>
+                  <div class="mockup-fx-box mockup-fx-box-accent">
+                    <span class="mockup-fx-code">USD</span>
+                    <strong class="mockup-fx-val">$100.70</strong>
+                    <span class="mockup-fx-label">US Dollar</span>
+                  </div>
+                </div>
+
+                <div class="mockup-fx-chips">
+                  <div class="mockup-fx-chip">
+                    <span class="fx-chip-code">EUR</span>
+                    <strong>€92.75</strong>
+                  </div>
+                  <div class="mockup-fx-chip">
+                    <span class="fx-chip-code">KES</span>
+                    <strong>KSh 12,985</strong>
+                  </div>
+                </div>
+
+                <div class="mockup-fx-footer">
+                  <span class="mockup-fx-dot"></span>
+                  <span>1 USD = 2,632 TZS • Real-time rates</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="showcase-copy">
+              <div class="showcase-brand-badge">
+                <svg viewBox="0 0 128 128" width="16" height="16" fill="none" aria-hidden="true">
+                  <path d="M32 18h64a6 6 0 0 1 6 6v86l-12-8-12 8-14-8-14 8-12-8-12 8V24a6 6 0 0 1 6-6z" fill="#BDDDFC" fill-opacity="0.9"/>
+                  <circle cx="84" cy="76" r="18" fill="#384959"/>
+                  <circle cx="84" cy="76" r="11" stroke="#88BDF2" stroke-width="5"/>
+                  <line x1="96" y1="88" x2="108" y2="100" stroke="#88BDF2" stroke-width="6" stroke-linecap="round"/>
+                </svg>
+                <span data-i18n="showcase_slide2_badge">Live FX Engine</span>
+              </div>
+              <h2 data-i18n="showcase_slide2_title">Live Multi-Currency Conversion</h2>
+              <p data-i18n="showcase_slide2_sub">Track expenses in Tanzanian Shillings or switch to live global market rates anytime.</p>
+            </div>
+          </article>
+
+          <!-- Slide 3: Mobile Money Sync & Budget Forecast -->
+          <article class="showcase-slide" data-showcase-slide="2" aria-hidden="true">
+            <div class="showcase-mockup-stage">
+              <div class="mockup-card mockup-mm" aria-hidden="true">
+                <div class="mockup-mm-alert">
+                  <div class="mockup-mm-icon">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <rect x="5" y="2" width="14" height="20" rx="2" ry="2"></rect>
+                      <line x1="12" y1="18" x2="12.01" y2="18"></line>
+                    </svg>
+                  </div>
+                  <div class="mockup-mm-meta">
+                    <strong>M-Pesa / Lipa Namba</strong>
+                    <span>Java House • Auto-Synced</span>
+                  </div>
+                  <span class="mockup-mm-amount">-TSh 15,000</span>
+                </div>
+
+                <div class="mockup-forecast-box">
+                  <div class="mockup-forecast-header">
+                    <span>Budget Forecast</span>
+                    <span class="mockup-track-pill">On Track · 64%</span>
+                  </div>
+
+                  <svg class="mockup-sparkline" viewBox="0 0 260 66" fill="none" preserveAspectRatio="none">
+                    <defs>
+                      <linearGradient id="rlSparkGradLogin" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stop-color="#88BDF2" stop-opacity="0.38" />
+                        <stop offset="100%" stop-color="#88BDF2" stop-opacity="0.02" />
+                      </linearGradient>
+                    </defs>
+                    <path d="M0 54 L42 46 L84 42 L126 32 L166 24 L166 64 L0 64 Z" fill="url(#rlSparkGradLogin)" />
+                    <path d="M0 54 L42 46 L84 42 L126 32 L166 24" stroke="#88BDF2" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+                    <path d="M166 24 L212 16 L258 10" stroke="#BDDDFC" stroke-width="2" stroke-dasharray="5 5" stroke-linecap="round" />
+                    <circle cx="166" cy="24" r="4" fill="#88BDF2" stroke="#24313d" stroke-width="2" />
+                    <circle cx="258" cy="10" r="3" fill="#BDDDFC" />
+                  </svg>
+
+                  <div class="mockup-cat-bars">
+                    <div class="mockup-cat-row">
+                      <span>Groceries</span>
+                      <div class="mockup-cat-track"><span class="mockup-cat-fill fill-sky" style="width: 74%;"></span></div>
+                    </div>
+                    <div class="mockup-cat-row">
+                      <span>Dining</span>
+                      <div class="mockup-cat-track"><span class="mockup-cat-fill fill-ice" style="width: 48%;"></span></div>
+                    </div>
+                    <div class="mockup-cat-row">
+                      <span>Transport</span>
+                      <div class="mockup-cat-track"><span class="mockup-cat-fill fill-steel" style="width: 32%;"></span></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="showcase-copy">
+              <div class="showcase-brand-badge">
+                <svg viewBox="0 0 128 128" width="16" height="16" fill="none" aria-hidden="true">
+                  <path d="M32 18h64a6 6 0 0 1 6 6v86l-12-8-12 8-14-8-14 8-12-8-12 8V24a6 6 0 0 1 6-6z" fill="#BDDDFC" fill-opacity="0.9"/>
+                  <circle cx="84" cy="76" r="18" fill="#384959"/>
+                  <circle cx="84" cy="76" r="11" stroke="#88BDF2" stroke-width="5"/>
+                  <line x1="96" y1="88" x2="108" y2="100" stroke="#88BDF2" stroke-width="6" stroke-linecap="round"/>
+                </svg>
+                <span data-i18n="showcase_slide3_badge">Mobile Money &amp; Forecast</span>
+              </div>
+              <h2 data-i18n="showcase_slide3_title">Mobile Money &amp; Budget Forecast</h2>
+              <p data-i18n="showcase_slide3_sub">Sync mobile money payments automatically and predict your month-end spending.</p>
+            </div>
+          </article>
         </div>
 
-        <div class="form-group">
-          <div class="label-row">
-            <label for="password" data-i18n="password_label">Password</label>
-            <button type="button" class="forgot-password-link" data-forgot-password-btn data-i18n="forgot_password_link">
-              Forgot password?
-            </button>
+        <!-- Bottom Pill Progress Indicators -->
+        <div class="showcase-controls" role="tablist" aria-label="Feature slides">
+          <button type="button" class="showcase-pill-btn active" role="tab" data-slide-index="0" aria-selected="true" aria-label="Slide 1">
+            <span class="showcase-pill-fill"></span>
+          </button>
+          <button type="button" class="showcase-pill-btn" role="tab" data-slide-index="1" aria-selected="false" aria-label="Slide 2">
+            <span class="showcase-pill-fill"></span>
+          </button>
+          <button type="button" class="showcase-pill-btn" role="tab" data-slide-index="2" aria-selected="false" aria-label="Slide 3">
+            <span class="showcase-pill-fill"></span>
+          </button>
+        </div>
+      </aside>
+
+      <!-- Right Column: Clean White Authentication Form Panel -->
+      <section class="auth-form-panel" data-otp-widget="login" data-auth-initial-mode="login">
+        <div class="auth-panel-brand">
+          <svg class="auth-panel-logo" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none" role="img" aria-label="ReceiptLens Logo">
+            <defs>
+              <linearGradient id="rlGradPanelLogin" x1="12" y1="8" x2="116" y2="120" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#384959" />
+                <stop offset="100%" stop-color="#6A89A7" />
+              </linearGradient>
+            </defs>
+            <rect x="8" y="8" width="112" height="112" rx="28" fill="url(#rlGradPanelLogin)" />
+            <path d="M38 30h52a4 4 0 0 1 4 4v64l-8.5-5.5L77 98l-8.5-5.5L60 98l-8.5-5.5L43 98l-9-5.5V34a4 4 0 0 1 4-4z" fill="#ffffff" fill-opacity="0.98"/>
+            <rect x="44" y="42" width="40" height="5" rx="2.5" fill="#384959"/>
+            <rect x="44" y="54" width="28" height="4.5" rx="2.25" fill="#6A89A7" fill-opacity="0.65"/>
+            <rect x="44" y="64" width="34" height="4.5" rx="2.25" fill="#6A89A7" fill-opacity="0.65"/>
+            <rect x="44" y="74" width="22" height="4.5" rx="2.25" fill="#88BDF2"/>
+            <circle cx="84" cy="76" r="14" fill="#384959"/>
+            <circle cx="84" cy="76" r="9" fill="#BDDDFC" fill-opacity="0.22" stroke="#88BDF2" stroke-width="3"/>
+            <line x1="94" y1="86" x2="102" y2="94" stroke="#88BDF2" stroke-width="4" stroke-linecap="round"/>
+          </svg>
+          <span class="auth-panel-wordmark">Receipt<span class="wordmark-accent">Lens</span></span>
+        </div>
+
+        <div class="auth-form-body">
+          <div class="auth-header">
+            <h1 data-auth-heading data-i18n="login_title">Welcome to ReceiptLens</h1>
+            <p data-auth-subtitle data-i18n="login_subtitle">Log in or create an account to manage your receipts smartly.</p>
           </div>
-          <div class="password-input-wrap">
-            <input
-              type="password"
-              id="password"
-              name="password"
-              class="form-control"
-              data-otp-password
-              data-i18n-placeholder="password_placeholder"
-              placeholder="Enter your password"
-              autocomplete="current-password"
-              required
-            />
-            <button type="button" class="password-toggle-btn" data-password-toggle aria-label="Show password" aria-pressed="false" title="Show password">
-              <svg class="icon-eye-open" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
-                <circle cx="12" cy="12" r="3"></circle>
-              </svg>
-              <svg class="icon-eye-off hidden" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path>
-                <line x1="1" y1="1" x2="23" y2="23"></line>
-              </svg>
-            </button>
+
+          <div id="auth-error" class="alert alert-error {% if not error %}hidden{% endif %}" data-otp-error style="margin-bottom: 16px;">
+            {{ error or "" }}
           </div>
-        </div>
+          <div class="alert alert-success hidden" data-otp-success style="margin-bottom: 16px;"></div>
 
-        <button type="submit" class="btn btn-primary" data-otp-continue-btn data-i18n="login_btn">
-          Log In
-        </button>
-      </form>
+          <!-- Step 1: Classic Log In / Create Account Form -->
+          <form id="unified-auth-form" class="auth-form" data-otp-login-form novalidate>
+            <div class="form-group">
+              <label for="email" data-i18n="email_label">Email Address</label>
+              <input
+                type="email"
+                id="email"
+                name="email"
+                class="form-control"
+                data-otp-email
+                data-i18n-placeholder="email_placeholder"
+                placeholder="you@example.com"
+                autocomplete="email"
+                required
+              />
+            </div>
 
-      <!-- Step 2: 6-Box Individual Digit Verification (hidden until after submit) -->
-      <form class="auth-form otp-step hidden" data-otp-verify-form novalidate>
-        <p class="otp-target-hint">
-          <span class="otp-received-heading" data-i18n="otp_received_msg">You received a 6-digit verification code in your email</span>
-          <strong data-otp-target-email></strong>
-        </p>
+            <div class="form-group">
+              <div class="label-row">
+                <label for="password" data-i18n="password_label">Password</label>
+                <button type="button" class="forgot-password-link" data-forgot-password-btn data-i18n="forgot_password_link">
+                  Forgot password?
+                </button>
+              </div>
+              <div class="password-input-wrap">
+                <input
+                  type="password"
+                  id="password"
+                  name="password"
+                  class="form-control"
+                  data-otp-password
+                  data-i18n-placeholder="password_placeholder"
+                  placeholder="Enter your password"
+                  autocomplete="current-password"
+                  required
+                />
+                <button type="button" class="password-toggle-btn" data-password-toggle aria-label="Show password" aria-pressed="false" title="Show password">
+                  <svg class="icon-eye-open" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                    <circle cx="12" cy="12" r="3"></circle>
+                  </svg>
+                  <svg class="icon-eye-off hidden" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path>
+                    <line x1="1" y1="1" x2="23" y2="23"></line>
+                  </svg>
+                </button>
+              </div>
+            </div>
 
-        <div class="otp-dev-banner hidden" data-otp-dev-banner role="status">
-          <strong data-i18n="otp_dev_title">Offline Dev Mode:</strong>
-          <span data-i18n="otp_dev_hint">SMTP is not configured. Check the Flask console for [DEV OTP] Code.</span>
-        </div>
-
-        <div class="otp-boxes" role="group" aria-label="6-digit verification code" data-otp-boxes>
-          <input type="text" class="otp-digit-input" inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="one-time-code" aria-label="Digit 1 of 6" />
-          <input type="text" class="otp-digit-input" inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="Digit 2 of 6" />
-          <input type="text" class="otp-digit-input" inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="Digit 3 of 6" />
-          <input type="text" class="otp-digit-input" inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="Digit 4 of 6" />
-          <input type="text" class="otp-digit-input" inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="Digit 5 of 6" />
-          <input type="text" class="otp-digit-input" inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="Digit 6 of 6" />
-        </div>
-
-        <button type="submit" class="btn btn-primary" data-otp-verify-btn data-i18n="otp_verify_continue_btn">
-          Verify &amp; Continue
-        </button>
-
-        <div class="otp-resend-row">
-          <button type="button" class="otp-link-btn" data-otp-change-btn data-i18n="otp_change_email">
-            Back
-          </button>
-          <button type="button" class="otp-link-btn otp-resend-btn" data-otp-resend-btn disabled>
-            Resend code in 60s
-          </button>
-        </div>
-      </form>
-
-      <!-- Reset Password Step 1: Enter Email -->
-      <form class="auth-form otp-step hidden" data-reset-request-form novalidate>
-        <div class="form-group">
-          <label for="reset-email" data-i18n="email_label">Email Address</label>
-          <input
-            type="email"
-            id="reset-email"
-            class="form-control"
-            data-reset-email
-            data-i18n-placeholder="email_placeholder"
-            placeholder="you@example.com"
-            autocomplete="email"
-            required
-          />
-        </div>
-        <button type="submit" class="btn btn-primary" data-reset-send-btn data-i18n="reset_send_btn">
-          Send Reset Code
-        </button>
-      </form>
-
-      <!-- Reset Password Step 2: 6-Box Code + New Password -->
-      <form class="auth-form otp-step hidden" data-reset-confirm-form novalidate>
-        <p class="otp-target-hint">
-          <span class="otp-received-heading" data-i18n="reset_code_sent_to">Enter the 6-digit reset code sent to</span>
-          <strong data-reset-target-email></strong>
-        </p>
-
-        <div class="otp-dev-banner hidden" data-reset-dev-banner role="status">
-          <strong data-i18n="otp_dev_title">Offline Dev Mode:</strong>
-          <span data-i18n="reset_dev_hint">SMTP is not configured. Check the Flask console for [DEV RESET OTP] Code.</span>
-        </div>
-
-        <div class="otp-boxes" role="group" aria-label="6-digit reset code" data-reset-boxes>
-          <input type="text" class="otp-digit-input" inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="one-time-code" aria-label="Digit 1 of 6" />
-          <input type="text" class="otp-digit-input" inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="Digit 2 of 6" />
-          <input type="text" class="otp-digit-input" inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="Digit 3 of 6" />
-          <input type="text" class="otp-digit-input" inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="Digit 4 of 6" />
-          <input type="text" class="otp-digit-input" inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="Digit 5 of 6" />
-          <input type="text" class="otp-digit-input" inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="Digit 6 of 6" />
-        </div>
-
-        <div class="form-group">
-          <label for="reset-new-password" data-i18n="reset_new_password_label">New Password</label>
-          <div class="password-input-wrap">
-            <input
-              type="password"
-              id="reset-new-password"
-              class="form-control"
-              data-reset-new-password
-              data-i18n-placeholder="signup_password_placeholder"
-              placeholder="At least 6 characters"
-              autocomplete="new-password"
-              minlength="6"
-              required
-            />
-            <button type="button" class="password-toggle-btn" data-password-toggle aria-label="Show password" aria-pressed="false" title="Show password">
-              <svg class="icon-eye-open" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
-                <circle cx="12" cy="12" r="3"></circle>
-              </svg>
-              <svg class="icon-eye-off hidden" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path>
-                <line x1="1" y1="1" x2="23" y2="23"></line>
-              </svg>
+            <button type="submit" class="btn btn-primary" data-otp-continue-btn data-i18n="login_btn">
+              Log In
             </button>
+          </form>
+
+          <!-- Step 2: 6-Box Individual Digit Verification (hidden until after submit) -->
+          <form class="auth-form otp-step hidden" data-otp-verify-form novalidate>
+            <p class="otp-target-hint">
+              <span class="otp-received-heading" data-i18n="otp_received_msg">You received a 6-digit verification code in your email</span>
+              <strong data-otp-target-email></strong>
+            </p>
+
+            <div class="otp-dev-banner hidden" data-otp-dev-banner role="status">
+              <strong data-i18n="otp_dev_title">Offline Dev Mode:</strong>
+              <span data-i18n="otp_dev_hint">SMTP is not configured. Check the Flask console for [DEV OTP] Code.</span>
+            </div>
+
+            <div class="otp-boxes" role="group" aria-label="6-digit verification code" data-otp-boxes>
+              <input type="text" class="otp-digit-input" inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="one-time-code" aria-label="Digit 1 of 6" />
+              <input type="text" class="otp-digit-input" inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="Digit 2 of 6" />
+              <input type="text" class="otp-digit-input" inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="Digit 3 of 6" />
+              <input type="text" class="otp-digit-input" inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="Digit 4 of 6" />
+              <input type="text" class="otp-digit-input" inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="Digit 5 of 6" />
+              <input type="text" class="otp-digit-input" inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="Digit 6 of 6" />
+            </div>
+
+            <button type="submit" class="btn btn-primary" data-otp-verify-btn data-i18n="otp_verify_continue_btn">
+              Verify &amp; Continue
+            </button>
+
+            <div class="otp-resend-row">
+              <button type="button" class="otp-link-btn" data-otp-change-btn data-i18n="otp_change_email">
+                Back
+              </button>
+              <button type="button" class="otp-link-btn otp-resend-btn" data-otp-resend-btn disabled>
+                Resend code in 60s
+              </button>
+            </div>
+          </form>
+
+          <!-- Reset Password Step 1: Enter Email -->
+          <form class="auth-form otp-step hidden" data-reset-request-form novalidate>
+            <div class="form-group">
+              <label for="reset-email" data-i18n="email_label">Email Address</label>
+              <input
+                type="email"
+                id="reset-email"
+                class="form-control"
+                data-reset-email
+                data-i18n-placeholder="email_placeholder"
+                placeholder="you@example.com"
+                autocomplete="email"
+                required
+              />
+            </div>
+            <button type="submit" class="btn btn-primary" data-reset-send-btn data-i18n="reset_send_btn">
+              Send Reset Code
+            </button>
+          </form>
+
+          <!-- Reset Password Step 2: 6-Box Code + New Password -->
+          <form class="auth-form otp-step hidden" data-reset-confirm-form novalidate>
+            <p class="otp-target-hint">
+              <span class="otp-received-heading" data-i18n="reset_code_sent_to">Enter the 6-digit reset code sent to</span>
+              <strong data-reset-target-email></strong>
+            </p>
+
+            <div class="otp-dev-banner hidden" data-reset-dev-banner role="status">
+              <strong data-i18n="otp_dev_title">Offline Dev Mode:</strong>
+              <span data-i18n="reset_dev_hint">SMTP is not configured. Check the Flask console for [DEV RESET OTP] Code.</span>
+            </div>
+
+            <div class="otp-boxes" role="group" aria-label="6-digit reset code" data-reset-boxes>
+              <input type="text" class="otp-digit-input" inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="one-time-code" aria-label="Digit 1 of 6" />
+              <input type="text" class="otp-digit-input" inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="Digit 2 of 6" />
+              <input type="text" class="otp-digit-input" inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="Digit 3 of 6" />
+              <input type="text" class="otp-digit-input" inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="Digit 4 of 6" />
+              <input type="text" class="otp-digit-input" inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="Digit 5 of 6" />
+              <input type="text" class="otp-digit-input" inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="Digit 6 of 6" />
+            </div>
+
+            <div class="form-group">
+              <label for="reset-new-password" data-i18n="reset_new_password_label">New Password</label>
+              <div class="password-input-wrap">
+                <input
+                  type="password"
+                  id="reset-new-password"
+                  class="form-control"
+                  data-reset-new-password
+                  data-i18n-placeholder="signup_password_placeholder"
+                  placeholder="At least 6 characters"
+                  autocomplete="new-password"
+                  minlength="6"
+                  required
+                />
+                <button type="button" class="password-toggle-btn" data-password-toggle aria-label="Show password" aria-pressed="false" title="Show password">
+                  <svg class="icon-eye-open" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                    <circle cx="12" cy="12" r="3"></circle>
+                  </svg>
+                  <svg class="icon-eye-off hidden" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path>
+                    <line x1="1" y1="1" x2="23" y2="23"></line>
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            <button type="submit" class="btn btn-primary" data-reset-submit-btn data-i18n="reset_submit_btn">
+              Update Password &amp; Log In
+            </button>
+
+            <div class="otp-resend-row">
+              <button type="button" class="otp-link-btn" data-reset-change-btn data-i18n="otp_change_email">
+                Back
+              </button>
+              <button type="button" class="otp-link-btn otp-resend-btn" data-reset-resend-btn disabled>
+                Resend code in 60s
+              </button>
+            </div>
+          </form>
+
+          <div class="auth-divider" data-auth-divider>
+            <span data-i18n="or_divider">or</span>
           </div>
-        </div>
 
-        <button type="submit" class="btn btn-primary" data-reset-submit-btn data-i18n="reset_submit_btn">
-          Update Password &amp; Log In
-        </button>
-
-        <div class="otp-resend-row">
-          <button type="button" class="otp-link-btn" data-reset-change-btn data-i18n="otp_change_email">
-            Back
+          <button type="button" id="demo-login-btn" data-demo-explorer-btn class="btn btn-demo-secondary" style="width: 100%;" data-i18n="try_demo_btn">
+            Continue as Demo Explorer
           </button>
-          <button type="button" class="otp-link-btn otp-resend-btn" data-reset-resend-btn disabled>
-            Resend code in 60s
-          </button>
+
+          <p class="auth-footer" data-auth-switch-footer>
+            <span data-auth-switch-prompt data-i18n="no_account">Don't have an account?</span>
+            <button type="button" class="auth-switch-btn" data-auth-switch-btn data-i18n="create_account_link">Create account</button>
+          </p>
+
+          <p class="auth-footer hidden" data-reset-footer>
+            <button type="button" class="auth-switch-btn" data-reset-back-btn data-i18n="back_to_login_link">Back to Log In</button>
+          </p>
         </div>
-      </form>
-
-      <div class="auth-divider" data-auth-divider>
-        <span data-i18n="or_divider">or</span>
-      </div>
-
-      <button type="button" id="demo-login-btn" data-demo-explorer-btn class="btn btn-demo" style="width: 100%;" data-i18n="try_demo_btn">
-        Continue as Demo Explorer
-      </button>
-
-      <p class="auth-footer" data-auth-switch-footer>
-        <span data-auth-switch-prompt data-i18n="no_account">Don't have an account?</span>
-        <button type="button" class="auth-switch-btn" data-auth-switch-btn data-i18n="create_account_link">Create account</button>
-      </p>
-
-      <p class="auth-footer hidden" data-reset-footer>
-        <button type="button" class="auth-switch-btn" data-reset-back-btn data-i18n="back_to_login_link">Back to Log In</button>
-      </p>
-    </section>
+      </section>
+    </div>
   </main>
 
   <script src="/static/script.js"></script>

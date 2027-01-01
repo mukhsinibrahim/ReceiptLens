@@ -141,8 +141,17 @@
       theme_dark: "Dark",
       demo_badge: "Demo",
       logout_btn: "Log Out",
-      login_title: "Welcome back",
-      login_subtitle: "Enter your email and password to access your receipts",
+      login_title: "Welcome to ReceiptLens",
+      login_subtitle: "Log in or create an account to manage your receipts smartly.",
+      showcase_slide1_badge: "AI OCR Scanner",
+      showcase_slide1_title: "Instant Receipt & Camera Scanning",
+      showcase_slide1_sub: "Snap a photo or upload any receipt to extract items, tax, and totals automatically.",
+      showcase_slide2_badge: "Live FX Engine",
+      showcase_slide2_title: "Live Multi-Currency Conversion",
+      showcase_slide2_sub: "Track expenses in Tanzanian Shillings or switch to live global market rates anytime.",
+      showcase_slide3_badge: "Mobile Money & Forecast",
+      showcase_slide3_title: "Mobile Money & Budget Forecast",
+      showcase_slide3_sub: "Sync mobile money payments automatically and predict your month-end spending.",
       email_label: "Email Address",
       email_placeholder: "you@example.com",
       password_label: "Password",
@@ -304,8 +313,17 @@
       theme_dark: "Giza",
       demo_badge: "Majaribio",
       logout_btn: "Ondoka",
-      login_title: "Karibu tena",
-      login_subtitle: "Weka barua pepe na nenosiri ili kuona risiti zako",
+      login_title: "Karibu ReceiptLens",
+      login_subtitle: "Ingia au fungua akaunti ili kusimamia risiti zako kwa umakini.",
+      showcase_slide1_badge: "Kichanganuzi cha AI OCR",
+      showcase_slide1_title: "Uchanganuzi wa Haraka wa Risiti na Kamera",
+      showcase_slide1_sub: "Piga picha au pakia risiti yoyote ili kunasa bidhaa, ushuru na jumla moja kwa moja.",
+      showcase_slide2_badge: "Sarafu ya Moja kwa Moja",
+      showcase_slide2_title: "Ubadilishaji wa Sarafu kwa Wakati Halisi",
+      showcase_slide2_sub: "Fuatilia matumizi kwa Shilingi ya Tanzania au badili kwenda viwango vya soko la dunia wakati wowote.",
+      showcase_slide3_badge: "Pesa kwa Simu & Utabiri",
+      showcase_slide3_title: "Pesa kwa Simu na Utabiri wa Bajeti",
+      showcase_slide3_sub: "Sawazisha malipo ya simu moja kwa moja na utabiri matumizi yako ya mwisho wa mwezi.",
       email_label: "Barua Pepe",
       email_placeholder: "jina@mfano.com",
       password_label: "Nenosiri",
@@ -2511,10 +2529,79 @@
     });
 
     initPasswordToggles();
+    initAuthShowcaseCarousel();
     initAuthPages();
     initDashboard();
     initMobileMoneyModal();
   });
+
+  function initAuthShowcaseCarousel() {
+    const showcase = document.querySelector("[data-auth-showcase]");
+    if (!showcase) return;
+
+    const slides = Array.from(showcase.querySelectorAll(".showcase-slide"));
+    const pills = Array.from(showcase.querySelectorAll(".showcase-pill-btn"));
+    const controls = showcase.querySelector(".showcase-controls");
+    if (!slides.length || !pills.length) return;
+
+    const AUTO_ADVANCE_MS = 4000;
+    let currentIndex = 0;
+    let timerId = null;
+
+    function setActiveSlide(index) {
+      currentIndex = ((index % slides.length) + slides.length) % slides.length;
+      slides.forEach((slide, idx) => {
+        const isActive = idx === currentIndex;
+        slide.classList.toggle("active", isActive);
+        slide.setAttribute("aria-hidden", String(!isActive));
+      });
+      pills.forEach((pill, idx) => {
+        const isActive = idx === currentIndex;
+        pill.classList.remove("active");
+        pill.setAttribute("aria-selected", String(isActive));
+        if (isActive) {
+          const fill = pill.querySelector(".showcase-pill-fill");
+          if (fill) void fill.offsetWidth;
+          pill.classList.add("active");
+        }
+      });
+    }
+
+    function restartTimer() {
+      if (timerId !== null) {
+        clearInterval(timerId);
+      }
+      timerId = setInterval(() => {
+        setActiveSlide(currentIndex + 1);
+      }, AUTO_ADVANCE_MS);
+    }
+
+    pills.forEach((pill) => {
+      pill.addEventListener("click", () => {
+        const target = Number(pill.getAttribute("data-slide-index"));
+        if (Number.isNaN(target)) return;
+        setActiveSlide(target);
+        restartTimer();
+      });
+    });
+
+    if (controls) {
+      controls.addEventListener("keydown", (e) => {
+        if (e.key === "ArrowRight") {
+          e.preventDefault();
+          setActiveSlide(currentIndex + 1);
+          restartTimer();
+        } else if (e.key === "ArrowLeft") {
+          e.preventDefault();
+          setActiveSlide(currentIndex - 1);
+          restartTimer();
+        }
+      });
+    }
+
+    setActiveSlide(0);
+    restartTimer();
+  }
 
   function initPasswordToggles() {
     document.querySelectorAll("[data-password-toggle]").forEach((btn) => {

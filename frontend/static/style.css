@@ -1179,6 +1179,880 @@ textarea {
   color: var(--text-muted);
 }
 
+/* ==========================================================================
+   Split-Screen Auth Showcase (Login & Create Account)
+   ========================================================================== */
+
+.auth-page-split {
+  min-height: calc(100vh - 66px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 32px 20px;
+}
+
+.auth-split-card {
+  width: 100%;
+  max-width: 1080px;
+  min-height: 640px;
+  border-radius: 24px;
+  display: grid;
+  grid-template-columns: 1.05fr 1fr;
+  overflow: hidden;
+  background: #ffffff;
+  border: 1px solid rgba(189, 221, 252, 0.72);
+  box-shadow: 0 24px 60px rgba(56, 73, 89, 0.16);
+}
+
+[data-theme="dark"] .auth-split-card {
+  background: var(--bg-surface);
+  border-color: rgba(136, 189, 242, 0.28);
+  box-shadow: 0 28px 68px rgba(10, 16, 23, 0.58);
+}
+
+/* Left Column: Interactive Moving Feature Showcase */
+.auth-showcase {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 40px 38px 32px;
+  background: linear-gradient(145deg, #384959 0%, #24313d 100%);
+  color: #ffffff;
+}
+
+.auth-showcase::before {
+  content: "";
+  position: absolute;
+  top: -120px;
+  right: -100px;
+  width: 320px;
+  height: 320px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(136, 189, 242, 0.20) 0%, rgba(136, 189, 242, 0) 70%);
+  pointer-events: none;
+}
+
+.auth-showcase::after {
+  content: "";
+  position: absolute;
+  bottom: -140px;
+  left: -100px;
+  width: 340px;
+  height: 340px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(189, 221, 252, 0.12) 0%, rgba(189, 221, 252, 0) 72%);
+  pointer-events: none;
+}
+
+.showcase-slides {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  display: grid;
+  align-items: center;
+}
+
+.showcase-slide {
+  grid-area: 1 / 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 26px;
+  opacity: 0;
+  transform: translateX(18px) scale(0.985);
+  pointer-events: none;
+  transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.showcase-slide.active {
+  opacity: 1;
+  transform: translateX(0) scale(1);
+  pointer-events: auto;
+}
+
+.showcase-mockup-stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 292px;
+}
+
+.mockup-card {
+  width: 100%;
+  max-width: 390px;
+  padding: 18px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.075);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(189, 221, 252, 0.24);
+  box-shadow: 0 18px 40px rgba(14, 21, 29, 0.34);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.mockup-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.mockup-card-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #BDDDFC;
+  letter-spacing: 0.01em;
+}
+
+.mockup-live-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(136, 189, 242, 0.18);
+  border: 1px solid rgba(136, 189, 242, 0.62);
+  color: #ffffff;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  box-shadow: 0 0 14px rgba(136, 189, 242, 0.48);
+  white-space: nowrap;
+}
+
+.mockup-badge-compact {
+  box-shadow: 0 0 10px rgba(136, 189, 242, 0.38);
+}
+
+.mockup-live-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #88BDF2;
+  box-shadow: 0 0 8px #88BDF2;
+}
+
+/* Slide 1: Smart Scanner Viewfinder */
+.mockup-viewfinder {
+  position: relative;
+  height: 132px;
+  border-radius: 12px;
+  background: rgba(24, 34, 44, 0.62);
+  border: 1px solid rgba(189, 221, 252, 0.14);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding: 14px;
+}
+
+.vf-corner {
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  border-color: #88BDF2;
+  border-style: solid;
+  border-width: 0;
+}
+
+.vf-tl {
+  top: 10px;
+  left: 10px;
+  border-top-width: 2.5px;
+  border-left-width: 2.5px;
+  border-top-left-radius: 5px;
+}
+
+.vf-tr {
+  top: 10px;
+  right: 10px;
+  border-top-width: 2.5px;
+  border-right-width: 2.5px;
+  border-top-right-radius: 5px;
+}
+
+.vf-bl {
+  bottom: 10px;
+  left: 10px;
+  border-bottom-width: 2.5px;
+  border-left-width: 2.5px;
+  border-bottom-left-radius: 5px;
+}
+
+.vf-br {
+  bottom: 10px;
+  right: 10px;
+  border-bottom-width: 2.5px;
+  border-right-width: 2.5px;
+  border-bottom-right-radius: 5px;
+}
+
+.mockup-scan-line {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  top: 14px;
+  height: 2px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, transparent, #88BDF2, #BDDDFC, #88BDF2, transparent);
+  box-shadow: 0 0 12px rgba(136, 189, 242, 0.9);
+  animation: mockupScanSweep 2.6s ease-in-out infinite;
+  z-index: 2;
+}
+
+@keyframes mockupScanSweep {
+  0%, 100% {
+    transform: translateY(0);
+    opacity: 0.72;
+  }
+  50% {
+    transform: translateY(100px);
+    opacity: 1;
+  }
+}
+
+.mockup-receipt-sheet {
+  width: 146px;
+  padding: 11px 12px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.95);
+  box-shadow: 0 10px 22px rgba(10, 16, 23, 0.35);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.mr-header-bar {
+  height: 6px;
+  width: 68%;
+  margin: 0 auto;
+  border-radius: 999px;
+  background: #384959;
+}
+
+.mr-sub-bar {
+  height: 4px;
+  width: 44%;
+  margin: 0 auto;
+  border-radius: 999px;
+  background: #BDDDFC;
+}
+
+.mr-divider {
+  border-top: 1px dashed #c1d4e6;
+  margin: 2px 0;
+}
+
+.mr-item-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.mr-bar {
+  height: 4.5px;
+  border-radius: 999px;
+  background: #6A89A7;
+  opacity: 0.55;
+}
+
+.mr-bar-accent {
+  height: 5.5px;
+  background: #88BDF2;
+  opacity: 1;
+}
+
+.mr-bar.w-60 { width: 60%; }
+.mr-bar.w-50 { width: 50%; }
+.mr-bar.w-40 { width: 40%; }
+.mr-bar.w-35 { width: 35%; }
+.mr-bar.w-28 { width: 28%; }
+.mr-bar.w-24 { width: 24%; }
+.mr-bar.w-20 { width: 20%; }
+.mr-bar.w-18 { width: 18%; }
+
+.mockup-ocr-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.mockup-ocr-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 11px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(189, 221, 252, 0.14);
+  font-size: 0.78rem;
+}
+
+.mockup-ocr-row span {
+  color: #BDDDFC;
+  font-weight: 600;
+}
+
+.mockup-ocr-row strong {
+  color: #ffffff;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.mockup-ocr-row-total {
+  background: rgba(136, 189, 242, 0.16);
+  border-color: rgba(136, 189, 242, 0.45);
+}
+
+.mockup-ocr-row-total strong {
+  color: #BDDDFC;
+}
+
+/* Slide 2: Real-Time Market Currency Exchange */
+.mockup-fx-pair {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 10px;
+}
+
+.mockup-fx-box {
+  padding: 14px 12px;
+  border-radius: 12px;
+  background: rgba(24, 34, 44, 0.56);
+  border: 1px solid rgba(189, 221, 252, 0.18);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.mockup-fx-box-accent {
+  background: rgba(136, 189, 242, 0.16);
+  border-color: rgba(136, 189, 242, 0.48);
+}
+
+.mockup-fx-code {
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #88BDF2;
+}
+
+.mockup-fx-val {
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: #ffffff;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.mockup-fx-label {
+  font-size: 0.68rem;
+  color: #BDDDFC;
+  opacity: 0.85;
+}
+
+.mockup-fx-swap {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: #88BDF2;
+  color: #24313d;
+  font-size: 0.96rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 0 16px rgba(136, 189, 242, 0.55);
+  flex-shrink: 0;
+}
+
+.mockup-fx-chips {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.mockup-fx-chip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(189, 221, 252, 0.16);
+  font-size: 0.8rem;
+}
+
+.fx-chip-code {
+  font-weight: 800;
+  color: #BDDDFC;
+  font-size: 0.74rem;
+  letter-spacing: 0.05em;
+}
+
+.mockup-fx-chip strong {
+  color: #ffffff;
+  font-variant-numeric: tabular-nums;
+}
+
+.mockup-fx-footer {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(189, 221, 252, 0.14);
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: #BDDDFC;
+  opacity: 0.9;
+}
+
+.mockup-fx-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #88BDF2;
+}
+
+/* Slide 3: Mobile Money Sync & Budget Forecast */
+.mockup-mm-alert {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 12px;
+  border-radius: 12px;
+  background: rgba(136, 189, 242, 0.16);
+  border: 1px solid rgba(136, 189, 242, 0.42);
+}
+
+.mockup-mm-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: #88BDF2;
+  color: #24313d;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: 0 0 12px rgba(136, 189, 242, 0.45);
+}
+
+.mockup-mm-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  flex: 1;
+}
+
+.mockup-mm-meta strong {
+  font-size: 0.79rem;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mockup-mm-meta span {
+  font-size: 0.69rem;
+  color: #BDDDFC;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mockup-mm-amount {
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: #BDDDFC;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.mockup-forecast-box {
+  padding: 13px;
+  border-radius: 12px;
+  background: rgba(24, 34, 44, 0.54);
+  border: 1px solid rgba(189, 221, 252, 0.16);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.mockup-forecast-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.mockup-track-pill {
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(189, 221, 252, 0.22);
+  border: 1px solid rgba(189, 221, 252, 0.45);
+  color: #BDDDFC;
+  font-size: 0.68rem;
+  font-weight: 700;
+}
+
+.mockup-sparkline {
+  width: 100%;
+  height: 66px;
+  display: block;
+}
+
+.mockup-cat-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.mockup-cat-row {
+  display: grid;
+  grid-template-columns: 64px 1fr;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.72rem;
+  color: #BDDDFC;
+  font-weight: 600;
+}
+
+.mockup-cat-track {
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(189, 221, 252, 0.14);
+  overflow: hidden;
+}
+
+.mockup-cat-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+}
+
+.mockup-cat-fill.fill-sky { background: #88BDF2; }
+.mockup-cat-fill.fill-ice { background: #BDDDFC; }
+.mockup-cat-fill.fill-steel { background: #6A89A7; }
+
+/* Slide Badge & Copy */
+.showcase-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: 420px;
+}
+
+.showcase-brand-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  width: fit-content;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(136, 189, 242, 0.14);
+  border: 1px solid rgba(189, 221, 252, 0.28);
+  color: #BDDDFC;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.showcase-copy h2 {
+  margin: 0;
+  font-size: 1.48rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.24;
+  color: #ffffff;
+}
+
+.showcase-copy p {
+  margin: 0;
+  font-size: 0.92rem;
+  line-height: 1.55;
+  color: #BDDDFC;
+  opacity: 0.92;
+}
+
+/* Bottom Clickable Pill Progress Indicators */
+.showcase-controls {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 26px;
+}
+
+.showcase-pill-btn {
+  width: 30px;
+  height: 6px;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: rgba(189, 221, 252, 0.26);
+  overflow: hidden;
+  cursor: pointer;
+  transition: width 0.32s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.25s ease;
+}
+
+.showcase-pill-btn:hover {
+  background: rgba(189, 221, 252, 0.42);
+}
+
+.showcase-pill-btn.active {
+  width: 58px;
+  background: rgba(189, 221, 252, 0.28);
+}
+
+.showcase-pill-fill {
+  display: block;
+  width: 0%;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #88BDF2, #BDDDFC);
+}
+
+.showcase-pill-btn.active .showcase-pill-fill {
+  animation: showcaseProgressFill 4s linear forwards;
+}
+
+@keyframes showcaseProgressFill {
+  from { width: 0%; }
+  to { width: 100%; }
+}
+
+/* Right Column: Clean White Authentication Form Panel */
+.auth-form-panel {
+  background: #ffffff;
+  padding: 34px 44px 36px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-width: 0;
+}
+
+[data-theme="dark"] .auth-form-panel {
+  background: var(--bg-surface);
+}
+
+.auth-panel-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 20px;
+  align-self: flex-start;
+}
+
+.auth-panel-logo {
+  width: 34px;
+  height: 34px;
+  display: block;
+  flex-shrink: 0;
+}
+
+.auth-panel-wordmark {
+  font-size: 1.12rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: #384959;
+}
+
+.auth-panel-wordmark .wordmark-accent {
+  color: #6A89A7;
+}
+
+[data-theme="dark"] .auth-panel-wordmark {
+  color: #f4f8fc;
+}
+
+[data-theme="dark"] .auth-panel-wordmark .wordmark-accent {
+  color: #88BDF2;
+}
+
+.auth-form-body {
+  width: 100%;
+  max-width: 390px;
+  margin: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.auth-form-panel .auth-header {
+  text-align: center;
+  margin-bottom: 24px;
+}
+
+.auth-form-panel .auth-header h1 {
+  margin: 0 0 8px;
+  font-size: 1.62rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: #384959;
+}
+
+.auth-form-panel .auth-header p {
+  margin: 0;
+  font-size: 0.91rem;
+  color: #6A89A7;
+  line-height: 1.48;
+}
+
+[data-theme="dark"] .auth-form-panel .auth-header h1 {
+  color: #f4f8fc;
+}
+
+[data-theme="dark"] .auth-form-panel .auth-header p {
+  color: #BDDDFC;
+}
+
+.auth-form-panel .btn-primary {
+  background: #384959;
+  border-color: #384959;
+  color: #ffffff;
+  padding: 12px 18px;
+  border-radius: 10px;
+  font-weight: 700;
+}
+
+.auth-form-panel .btn-primary:hover:not(:disabled) {
+  background: #2b3947;
+  border-color: #2b3947;
+  box-shadow: 0 6px 18px rgba(136, 189, 242, 0.42);
+}
+
+[data-theme="dark"] .auth-form-panel .btn-primary {
+  background: #88BDF2;
+  border-color: #88BDF2;
+  color: #1f2b37;
+}
+
+[data-theme="dark"] .auth-form-panel .btn-primary:hover:not(:disabled) {
+  background: #BDDDFC;
+  border-color: #BDDDFC;
+}
+
+.btn-demo-secondary {
+  background: #f4f8fc;
+  color: #384959;
+  border: 1.5px solid #c1d4e6;
+  padding: 11px 18px;
+  border-radius: 10px;
+  font-weight: 700;
+}
+
+.btn-demo-secondary:hover:not(:disabled) {
+  background: rgba(189, 221, 252, 0.36);
+  border-color: #88BDF2;
+  box-shadow: 0 4px 14px rgba(136, 189, 242, 0.25);
+}
+
+[data-theme="dark"] .btn-demo-secondary {
+  background: rgba(136, 189, 242, 0.12);
+  color: #BDDDFC;
+  border-color: rgba(136, 189, 242, 0.38);
+}
+
+[data-theme="dark"] .btn-demo-secondary:hover:not(:disabled) {
+  background: rgba(136, 189, 242, 0.22);
+  border-color: #88BDF2;
+}
+
+@media (max-width: 920px) {
+  .auth-split-card {
+    grid-template-columns: 1fr;
+    max-width: 540px;
+    min-height: auto;
+    border-radius: 20px;
+  }
+
+  .auth-showcase {
+    padding: 28px 24px 24px;
+  }
+
+  .showcase-mockup-stage {
+    min-height: auto;
+  }
+
+  .showcase-copy h2 {
+    font-size: 1.3rem;
+  }
+
+  .auth-form-panel {
+    padding: 28px 26px 30px;
+  }
+}
+
+@media (max-width: 520px) {
+  .auth-page-split {
+    padding: 16px 12px;
+  }
+
+  .auth-showcase {
+    padding: 24px 18px 20px;
+  }
+
+  .auth-form-panel {
+    padding: 24px 18px 26px;
+  }
+
+  .mockup-card {
+    padding: 14px;
+  }
+
+  .mockup-fx-pair {
+    grid-template-columns: 1fr;
+    justify-items: stretch;
+  }
+
+  .mockup-fx-swap {
+    justify-self: center;
+    transform: rotate(90deg);
+  }
+
+  .mockup-mm-alert {
+    flex-wrap: wrap;
+  }
+
+  .mockup-mm-amount {
+    margin-left: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mockup-scan-line,
+  .showcase-pill-btn.active .showcase-pill-fill {
+    animation: none;
+  }
+
+  .showcase-pill-btn.active .showcase-pill-fill {
+    width: 100%;
+  }
+
+  .showcase-slide {
+    transform: none;
+    transition: opacity 0.2s ease;
+  }
+}
+
 .auth-switch-btn {
   border: none;
   background: transparent;

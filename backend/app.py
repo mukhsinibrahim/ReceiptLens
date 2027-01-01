@@ -18,6 +18,7 @@ from email.message import EmailMessage
 
 from flask import Flask, Response, abort, jsonify, render_template, request, send_from_directory, session, url_for
 from flask_login import current_user, login_required, login_user
+from PIL import Image, UnidentifiedImageError
 from werkzeug.security import check_password_hash, generate_password_hash
 from werkzeug.utils import secure_filename
 
@@ -70,7 +71,9 @@ FRONTEND_DIR = os.path.join(PROJECT_ROOT, "frontend")
 STATIC_DIR = os.path.join(FRONTEND_DIR, "static")
 UPLOAD_DIR = os.path.join(PROJECT_ROOT, "uploads")
 
-ALLOWED_EXTENSIONS = {"png", "jpg", "jpeg", "webp", "bmp", "tif", "tiff"}
+ALLOWED_EXTENSIONS = {"png", "jpg", "jpeg", "webp"}
+ALLOWED_IMAGE_FORMATS = {"PNG", "JPEG", "WEBP"}
+MAX_UPLOAD_BYTES = 5 * 1024 * 1024  # 5 MB max upload size
 VALID_CATEGORIES = [
     "Education",
     "Groceries",
@@ -135,6 +138,93 @@ OTP_EXPIRY_MINUTES = 5
 OTP_MAX_ATTEMPTS = 5
 OTP_RESEND_COOLDOWN_SECONDS = 60
 EMAIL_REGEX = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+# Lightweight in-memory brute-force protection keyed by (client_ip, email)
+AUTH_RATE_LIMIT_MAX_FAILURES = 5
+AUTH_RATE_LIMIT_BLOCK_SECONDS = 120
+AUTH_RATE_LIMIT_MESSAGE = "Too many failed attempts. Try again in 2 minutes."
+_auth_failure_tracker = {}
+_auth_failure_lock = threading.Lock()
+
+
+def _get_client_ip():
+    """Return best-effort client IP, respecting X-Forwarded-For behind a proxy."""
+    forwarded = request.headers.get("X-Forwarded-For", "")
+    if forwarded:
+        first_ip = forwarded.split(",", 1)[0].strip()
+        if first_ip:
+            return first_ip
+    return (request.remote_addr or "unknown").strip() or "unknown"
+
+
+def _auth_rate_limit_key(email):
+    return (_get_client_ip(), (email or "").strip().lower())
+
+
+def _prune_expired_rate_limits(now):
+    expired_keys = [
+        key
+        for key, entry in _auth_failure_tracker.items()
+        if entry.get("blocked_until", 0.0) and now >= entry["blocked_until"]
+    ]
+    for key in expired_keys:
+        _auth_failure_tracker.pop(key, None)
+
+
+def _check_auth_rate_limit(email):
+    """Return (is_blocked, retry_after_seconds) for (client_ip, email)."""
+    key = _auth_rate_limit_key(email)
+    now = time.monotonic()
+    with _auth_failure_lock:
+        entry = _auth_failure_tracker.get(key)
+        if not entry:
+            return False, 0
+        blocked_until = entry.get("blocked_until", 0.0)
+        if blocked_until > now:
+            return True, max(1, int(blocked_until - now))
+        if blocked_until > 0.0 and now >= blocked_until:
+            _auth_failure_tracker.pop(key, None)
+        return False, 0
+
+
+def _record_auth_failure(email):
+    """Increment failure count for (client_ip, email); block for 120s on 5th failure."""
+    key = _auth_rate_limit_key(email)
+    now = time.monotonic()
+    with _auth_failure_lock:
+        if len(_auth_failure_tracker) > 5000:
+            _prune_expired_rate_limits(now)
+        entry = _auth_failure_tracker.get(key)
+        if not entry or (entry.get("blocked_until", 0.0) and now >= entry["blocked_until"]):
+            entry = {"failures": 0, "blocked_until": 0.0}
+        entry["failures"] += 1
+        if entry["failures"] >= AUTH_RATE_LIMIT_MAX_FAILURES:
+            entry["blocked_until"] = now + AUTH_RATE_LIMIT_BLOCK_SECONDS
+            _auth_failure_tracker[key] = entry
+            return True, AUTH_RATE_LIMIT_BLOCK_SECONDS
+        _auth_failure_tracker[key] = entry
+        return False, 0
+
+
+def _clear_auth_failures(email):
+    """Clear tracked failed attempts for (client_ip, email) after successful auth."""
+    key = _auth_rate_limit_key(email)
+    with _auth_failure_lock:
+        _auth_failure_tracker.pop(key, None)
+
+
+def _rate_limit_response(retry_after=AUTH_RATE_LIMIT_BLOCK_SECONDS):
+    response = jsonify(
+        {
+            "success": False,
+            "locked": True,
+            "error": AUTH_RATE_LIMIT_MESSAGE,
+            "retry_after": retry_after,
+        }
+    )
+    response.status_code = 429
+    response.headers["Retry-After"] = str(retry_after)
+    return response
 
 
 def ensure_otp_tables(conn=None):
@@ -541,8 +631,20 @@ def create_app():
     app.config["SECRET_KEY"] = os.environ.get(
         "SECRET_KEY", "receiptlens-prod-ready-secret-key-2026"
     )
-    app.config["MAX_CONTENT_LENGTH"] = 16 * 1024 * 1024  # 16 MB upload limit
+    app.config["MAX_CONTENT_LENGTH"] = MAX_UPLOAD_BYTES  # 5 MB upload limit
     app.config["UPLOAD_FOLDER"] = UPLOAD_DIR
+
+    is_secure_env = bool(
+        os.environ.get("RAILWAY_ENVIRONMENT")
+        or os.environ.get("RAILWAY_ENVIRONMENT_NAME")
+        or str(os.environ.get("HTTPS", "")).strip().lower() in {"1", "true", "on", "yes"}
+    )
+    app.config["SESSION_COOKIE_HTTPONLY"] = True
+    app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+    app.config["SESSION_COOKIE_SECURE"] = is_secure_env
+    app.config["REMEMBER_COOKIE_HTTPONLY"] = True
+    app.config["REMEMBER_COOKIE_SAMESITE"] = "Lax"
+    app.config["REMEMBER_COOKIE_SECURE"] = is_secure_env
 
     os.makedirs(UPLOAD_DIR, exist_ok=True)
 
@@ -550,6 +652,24 @@ def create_app():
     ensure_otp_tables()
     login_manager.init_app(app)
     app.register_blueprint(auth_bp)
+
+    @app.errorhandler(413)
+    def handle_request_entity_too_large(_error):
+        return (
+            jsonify(
+                {
+                    "success": False,
+                    "error": "File is too large. Maximum allowed upload size is 5 MB.",
+                }
+            ),
+            413,
+        )
+
+    @app.after_request
+    def add_security_headers(response):
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["X-Frame-Options"] = "DENY"
+        return response
 
     @app.route("/manifest.json")
     def pwa_manifest():
@@ -981,6 +1101,10 @@ def create_app():
                 400,
             )
 
+        is_blocked, retry_after = _check_auth_rate_limit(email)
+        if is_blocked:
+            return _rate_limit_response(retry_after)
+
         conn = get_db_connection()
         try:
             user_row = conn.execute(
@@ -992,6 +1116,9 @@ def create_app():
 
         if user_row is None:
             if mode == "login":
+                is_blocked, retry_after = _record_auth_failure(email)
+                if is_blocked:
+                    return _rate_limit_response(retry_after)
                 return (
                     jsonify(
                         {
@@ -1004,10 +1131,15 @@ def create_app():
             return _handle_register_flow(email, password, name)
 
         if not check_password_hash(user_row["password_hash"], password):
+            is_blocked, retry_after = _record_auth_failure(email)
+            if is_blocked:
+                return _rate_limit_response(retry_after)
             return (
                 jsonify({"success": False, "error": "Invalid email or password."}),
                 401,
             )
+
+        _clear_auth_failures(email)
 
         if not user_row["is_verified"] and not user_row["is_demo"]:
             return _issue_and_send_otp(email, is_new_user=False)
@@ -1224,6 +1356,10 @@ def create_app():
                 400,
             )
 
+        is_blocked, retry_after = _check_auth_rate_limit(email)
+        if is_blocked:
+            return _rate_limit_response(retry_after)
+
         conn = get_db_connection()
         try:
             otp_row = conn.execute(
@@ -1238,6 +1374,9 @@ def create_app():
             ).fetchone()
 
             if otp_row is None:
+                is_blocked, retry_after = _record_auth_failure(email)
+                if is_blocked:
+                    return _rate_limit_response(retry_after)
                 return (
                     jsonify(
                         {
@@ -1286,10 +1425,13 @@ def create_app():
                 )
 
             if not secrets.compare_digest(str(otp_row["code"]), code):
+                is_blocked, retry_after = _record_auth_failure(email)
                 new_attempts = int(otp_row["attempts"] or 0) + 1
                 if new_attempts >= OTP_MAX_ATTEMPTS:
                     conn.execute("DELETE FROM email_otps WHERE email = ?", (email,))
                     conn.commit()
+                    if is_blocked:
+                        return _rate_limit_response(retry_after)
                     return (
                         jsonify(
                             {
@@ -1306,6 +1448,8 @@ def create_app():
                     (new_attempts, otp_row["id"]),
                 )
                 conn.commit()
+                if is_blocked:
+                    return _rate_limit_response(retry_after)
                 remaining = OTP_MAX_ATTEMPTS - new_attempts
                 return (
                     jsonify(
@@ -1352,6 +1496,7 @@ def create_app():
             is_verified=True,
         )
         login_user(user, remember=True)
+        _clear_auth_failures(email)
         owner_id = get_owner_user_id(user)
         session["user_id"] = owner_id
         session["user_email"] = user.email
@@ -1407,7 +1552,7 @@ def create_app():
                 jsonify(
                     {
                         "success": False,
-                        "error": "Unsupported file format. Please upload PNG, JPG, WEBP, BMP, or TIFF.",
+                        "error": "Unsupported file format. Please upload a PNG, JPEG, or WEBP image.",
                     }
                 ),
                 400,
@@ -1416,6 +1561,43 @@ def create_app():
         file_bytes = uploaded.read()
         if not file_bytes:
             return jsonify({"success": False, "error": "Uploaded file is empty."}), 400
+
+        if len(file_bytes) > MAX_UPLOAD_BYTES:
+            return (
+                jsonify(
+                    {
+                        "success": False,
+                        "error": "File is too large. Maximum allowed upload size is 5 MB.",
+                    }
+                ),
+                413,
+            )
+
+        try:
+            with Image.open(io.BytesIO(file_bytes)) as img:
+                detected_format = (img.format or "").upper()
+                img.verify()
+        except (UnidentifiedImageError, OSError, ValueError):
+            return (
+                jsonify(
+                    {
+                        "success": False,
+                        "error": "Invalid image file. Please upload a genuine PNG, JPEG, or WEBP image.",
+                    }
+                ),
+                400,
+            )
+
+        if detected_format not in ALLOWED_IMAGE_FORMATS:
+            return (
+                jsonify(
+                    {
+                        "success": False,
+                        "error": "Unsupported image format. Only PNG, JPEG, and WEBP images are allowed.",
+                    }
+                ),
+                400,
+            )
 
         file_hash = compute_file_hash(file_bytes)
         safe_original = secure_filename(uploaded.filename) or "receipt.png"
